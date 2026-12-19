@@ -61,7 +61,9 @@ test("a photo post shows its artwork, footer tags and six related Korean posts",
   await page.goto(article.href);
   await expect(page.locator(".post-header-image")).toHaveAttribute("src", article.gallery[0]);
   await expect(page.locator(".post-header .tags")).toHaveCount(0);
-  await expect(page.locator(".post-body + .post-tags a")).toHaveText(article.tags.map((tag) => (tag.startsWith("#") ? tag : `#${tag}`)));
+  await expect(page.locator(".post-body + .post-subscribe ~ .post-tags a")).toHaveText(
+    article.tags.map((tag) => (tag.startsWith("#") ? tag : `#${tag}`))
+  );
   const links = page.locator(".post-recommendations li a");
   await expect(links).toHaveCount(6);
   const urls = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
@@ -76,6 +78,47 @@ test("a photo post shows its artwork, footer tags and six related Korean posts",
   );
   const matches = new Set(related.map((post) => post.href));
   expect(urls.slice(0, Math.min(6, matches.size)).every((url) => matches.has(url))).toBe(true);
+});
+
+test.describe("mobile RSS subscriptions", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 640 } });
+  for (const prefix of ["/ko/", "/"]) {
+    test(`RSS links, copying and manual fallback for ${prefix}`, async ({ page, request }) => {
+      const feed = `${prefix}rss.xml`;
+      const url = new URL(feed, "https://yonayonay.github.io").href;
+      const korean = prefix === "/ko/";
+      const label = korean ? "RSS 구독" : "Subscribe via RSS";
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "clipboard", {
+          value: {
+            writeText: async (value) => {
+              if (window.copiedFeed) throw new Error("Clipboard blocked");
+              window.copiedFeed = value;
+            },
+          },
+        });
+      });
+      for (const path of ["", "blog/", "blog/search/"]) {
+        await page.goto(prefix + path);
+        for (const parent of [".blog-heading", "footer"]) {
+          await expect(page.locator(parent).getByRole("link", { name: label })).toHaveAttribute("href", feed);
+        }
+      }
+      const index = await (await request.get(`${prefix}blog/search-index.json`)).json();
+      await page.goto(index.find((post) => !post.external).href);
+      const card = page.locator(".post-body + .post-subscribe");
+      const copy = card.getByRole("button");
+      await expect(card.getByRole("link")).toHaveAttribute("href", feed);
+      await expect(copy).toHaveText(korean ? "RSS 주소 복사" : "Copy RSS URL");
+      await copy.tap();
+      await expect(card.getByRole("status")).toHaveText(korean ? "복사되었습니다 ✓" : "Copied ✓");
+      expect(await page.evaluate(() => window.copiedFeed)).toBe(url);
+      await copy.tap();
+      await expect(card.getByRole("textbox")).toHaveValue(url);
+      await expect(card.getByRole("textbox")).toBeFocused();
+      expect(await card.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    });
+  }
 });
 
 test.describe("mobile footer tags", () => {

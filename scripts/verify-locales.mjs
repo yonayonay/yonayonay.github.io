@@ -53,7 +53,6 @@ for (const locale of ["en", "ko"]) {
     const html = await fs.readFile(path.join(root, prefix, page, "index.html"), "utf8");
     assert.ok(html.includes(`<html lang="${locale}">`), `${prefix}${page} has the wrong HTML language`);
     assert.ok(!html.includes("site-language"), "The URL must control language independently of stored preferences");
-    assert.ok(html.includes(`href="/${prefix}rss.xml"`), "Footer RSS must use the current language");
     assert.ok(html.includes('href="/admin/"'), "Both languages must use one admin page");
     assert.ok(html.includes(`href="/${prefix}about/"`), "About navigation must open the localized introduction page");
     const navigation = html.match(/<nav[^>]+id="primary-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
@@ -64,12 +63,15 @@ for (const locale of ["en", "ko"]) {
         await fs.access(path.join(root, decodeURIComponent(href.pathname).replace(/^\//, ""), "index.html"));
     }
     const footer = html.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1];
+    assert.ok(footer?.includes(`href="/${prefix}rss.xml"`), "Footer RSS must use the current language");
     assert.ok(footer?.includes(`href="/${prefix}resources/"`), "Footer Resources must use the current language");
     assert.ok(footer?.includes('href="/sitemap.xml"'), "Both languages must link to the shared XML sitemap");
     const footerLabels = [...footer.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((match) => textContent(parseFragment(match[1])).trim());
     assert.deepEqual(
       footerLabels,
-      ["Privacy", "Sitemap", "RSS", "Email", "GitHub", "X", "Resources", "Login", "EN", "KR"].filter((label) => footerLabels.includes(label)),
+      ["Privacy", "Sitemap", locale === "ko" ? "RSS 구독" : "Subscribe via RSS", "Email", "GitHub", "X", "Resources", "Login", "EN", "KR"].filter(
+        (label) => footerLabels.includes(label)
+      ),
       "Footer links must keep the requested order"
     );
     if (page === "") {

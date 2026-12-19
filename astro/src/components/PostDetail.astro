@@ -6,6 +6,7 @@ const l = (path: string) => localizedPath(path, locale);
 import { getCollection, render, type CollectionEntry } from "astro:content";
 import Layout from "../layouts/Layout.astro";
 import PostShare from "./PostShare.astro";
+import PostSubscribe from "./PostSubscribe.astro";
 import {
   formatPostDate,
   getBlogHref,
@@ -162,6 +163,8 @@ const showComments = hasGiscus && (post.data.giscus_comments ?? true) && !redire
       <div class="post-body markdown-body">
         <Content />
       </div>
+
+      {!redirectTarget && <PostSubscribe locale={locale} />}
 
       {tags.length > 0 && (
         <nav class="tags post-tags" aria-label={localeText(locale, "Post tags", "글 태그")}>

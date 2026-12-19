@@ -6,9 +6,9 @@ const l = (path: string) => localizedPath(path, locale);
 import { getCollection } from "astro:content";
 import BlogCategoryFilter from "../../../../components/BlogCategoryFilter.astro";
 import PostCard from "../../../../components/PostCard.astro";
+import BlogHeading from "../../../../components/BlogHeading.astro";
 import Layout from "../../../../layouts/Layout.astro";
 import { listBlogCategoryTree, listBlogPosts, toBlogSummary } from "../../../../lib/blog";
-import { siteConfig } from "../../../../lib/site";
 import { categorySeoDescription } from "../../../../lib/seo";
 
 const POSTS_PER_PAGE = 8;
@@ -47,7 +47,7 @@ function getPageHref(page: number): string {
   currentPath={l(`/blog/category/${parentCategory.slug}/${childCategory.slug}/`)}
 >
   <section class="blog-header">
-    <h1>{siteConfig.blogName}</h1>
+    <BlogHeading locale={locale} />
     <p>
       {localeText(locale, "Category", "카테고리")}:{" "}
       <strong>

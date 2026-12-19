@@ -1,0 +1,122 @@
+---
+import { localizedPath, localeText, type Locale } from "../lib/locale";
+import { siteConfig } from "../lib/site";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const feedPath = localizedPath("/rss.xml", locale);
+const feedUrl = new URL(feedPath, siteConfig.siteUrl).href;
+---
+
+<section class="post-subscribe" aria-labelledby="subscribe-title">
+  <h2 id="subscribe-title">{localeText(locale, "Want to read the next post?", "다음 글도 읽고 싶으신가요?")}</h2>
+  <p>
+    {localeText(
+      locale,
+      "Copy the feed URL and add it to your RSS reader to get new posts.",
+      "RSS 주소를 복사해 리더에 추가하면 새 글이 올라올 때마다 받아볼 수 있어요."
+    )}
+  </p>
+  <div class="actions">
+    <button type="button" hidden data-copied={localeText(locale, "Copied ✓", "복사되었습니다 ✓")}>
+      <span role="status">{localeText(locale, "Copy RSS URL", "RSS 주소 복사")}</span>
+    </button>
+    <a href={feedPath} type="application/rss+xml">
+      {localeText(locale, "Open feed", "피드 열기")}
+    </a>
+  </div>
+  <label hidden>
+    {localeText(locale, "Copy the selected URL manually.", "선택된 주소를 직접 복사해 주세요.")}
+    <input type="url" value={feedUrl} readonly spellcheck="false" />
+  </label>
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>(".post-subscribe").forEach((card) => {
+    const button = card.querySelector("button")!;
+    const status = button.querySelector("span")!;
+    const fallback = card.querySelector("label")!;
+    const input = fallback.querySelector("input")!;
+    const label = status.textContent;
+    let reset: number;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      window.clearTimeout(reset);
+      try {
+        await navigator.clipboard.writeText(input.value);
+        fallback.hidden = true;
+        status.textContent = button.dataset.copied!;
+        reset = window.setTimeout(() => (status.textContent = label), 2500);
+      } catch {
+        status.textContent = label;
+        fallback.hidden = false;
+        input.focus();
+        input.select();
+      }
+    });
+  });
+</script>
+
+<style>
+  .post-subscribe {
+    margin: 0.5rem 0 1.125rem;
+    padding: 1rem 1rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--surface));
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+    font-size: 0.9rem;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+    letter-spacing: -0.035em;
+  }
+
+  p {
+    margin: 0.25rem 0 0.5rem;
+    color: var(--text-muted);
+    text-wrap: pretty;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+  }
+
+  .actions :is(button, a):not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    appearance: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    min-height: 44px;
+    font: inherit;
+    letter-spacing: inherit;
+    font-weight: 500;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+    cursor: pointer;
+  }
+
+  .actions :is(button, a):is(:hover, :focus-visible) {
+    text-decoration-thickness: 2px;
+  }
+
+  input {
+    width: 100%;
+    padding: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 1rem;
+  }
+</style>
