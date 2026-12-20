@@ -80,7 +80,6 @@ for (const locale of ["en", "ko"]) {
     if (page.startsWith("resources/")) {
       if (page === "resources/favorites/") assert.ok(html.includes('class="resources-favorites"'), "Favorites must display the saved links");
       else assert.ok(html.includes('id="digest-heading"'), "Resources must open the weekly digest");
-      assert.ok(!html.includes("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"), "Resources must stay ad-free");
     }
     if (page === "about/") {
       assert.ok(html.includes('class="about-page"') && html.includes('class="about-photo"'), "About must render the introduction and profile photo");

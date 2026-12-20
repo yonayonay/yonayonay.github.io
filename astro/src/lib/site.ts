@@ -5,9 +5,6 @@ import { getPublishedBlogPosts, listBlogCategoryTree } from "./blog";
 import { siteSettings } from "./settings";
 import defaults from "../../../_data/site-defaults.json";
 
-const gaMeasurementId = import.meta.env.PUBLIC_GA_MEASUREMENT_ID?.trim() ?? "";
-const adsensePublisherId = import.meta.env.PUBLIC_ADSENSE_PUBLISHER_ID?.trim() ?? "";
-
 export const siteConfig = {
   title: siteSettings.siteTitle,
   siteUrl: new URL(import.meta.env.SITE).origin,
@@ -23,8 +20,6 @@ export const siteConfig = {
     ...(siteSettings.githubUrl ? [{ label: "github", href: siteSettings.githubUrl }] : []),
     ...(siteSettings.xUrl ? [{ label: "x", href: siteSettings.xUrl }] : []),
   ],
-  adsensePublisherId,
-  gaMeasurementId,
   giscus: {
     repo: (import.meta.env.PUBLIC_GISCUS_REPO ?? "").trim(),
     repoId: (import.meta.env.PUBLIC_GISCUS_REPO_ID ?? "").trim(),

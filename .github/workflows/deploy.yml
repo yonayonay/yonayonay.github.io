@@ -65,8 +65,6 @@ jobs:
         if: steps.changes.outputs.mode != 'format'
         env:
           MODE: ${{ steps.changes.outputs.mode }}
-          PUBLIC_ADSENSE_PUBLISHER_ID: ${{ vars.PUBLIC_ADSENSE_PUBLISHER_ID }}
-          PUBLIC_GA_MEASUREMENT_ID: ${{ vars.PUBLIC_GA_MEASUREMENT_ID }}
           PUBLIC_WRITER_URL: ${{ vars.PUBLIC_WRITER_URL }}
         run: |
           if [[ "$MODE" == "settings" ]]; then

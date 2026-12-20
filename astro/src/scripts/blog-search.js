@@ -32,25 +32,6 @@
     return readJsonScript(config.dataId, []);
   }
 
-  function trackSearch(query, resultCount, source) {
-    const normalizedQuery = String(query || "").trim();
-    if (!normalizedQuery) {
-      return;
-    }
-
-    const analytics = window.siteAnalytics;
-    if (!analytics || typeof analytics.track !== "function") {
-      return;
-    }
-
-    analytics.track("search_used", {
-      search_query: normalizedQuery.slice(0, 120),
-      results_count: resultCount,
-      source,
-      page_path: window.location.pathname,
-    });
-  }
-
   function normalize(value) {
     return String(value || "")
       .toLowerCase()
@@ -256,7 +237,6 @@
         : `Showing latest ${latest.length} posts. Enter a keyword to search all ${posts.length} posts.`;
       renderPosts(resultsContainer, latest);
       emptyNode.hidden = latest.length > 0;
-      return latest.length;
     };
 
     const renderSearchResults = (items, rawQuery) => {
@@ -282,16 +262,15 @@
 
       if (!query) {
         if (mode === "search-page") {
-          return renderSearchPageDefault();
+          renderSearchPageDefault();
+        } else {
+          restoreDefaultList();
         }
-
-        restoreDefaultList();
-        return 0;
+        return;
       }
 
       const matches = getSearchMatches(posts, query);
       renderSearchResults(matches, rawQuery);
-      return matches.length;
     };
 
     const initialQuery = input.value;
@@ -306,14 +285,12 @@
       metaNode.textContent = korean ? `${label} 태그가 붙은 글 · ${matches.length}편` : `Posts tagged ${label} · ${matches.length}`;
       emptyNode.hidden = matches.length > 0;
     } else {
-      const initialCount = runSearch(initialQuery, initialQuery !== urlQuery);
-      if (initialQuery.trim()) trackSearch(initialQuery, initialCount, "page_load");
+      runSearch(initialQuery, initialQuery !== urlQuery);
     }
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      const resultCount = runSearch(input.value, true);
-      trackSearch(input.value, resultCount, "submit");
+      runSearch(input.value, true);
     });
 
     input.addEventListener("input", () => {

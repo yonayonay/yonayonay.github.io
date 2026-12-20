@@ -8,7 +8,6 @@ const distRoot = path.join(repoRoot, "astro", "dist");
 const requiredFiles = [
   ".nojekyll",
   "404.html",
-  "ads.txt",
   "sitemap.xml",
   "rss.xml",
   "robots.txt",
@@ -54,8 +53,27 @@ function hasNoindexFollow(html) {
   return /<meta\s+name="robots"\s+content="noindex, follow"\s*\/?\s*>/.test(html);
 }
 
-function loadsAdsense(html) {
-  return html.includes("pagead2.googlesyndication.com/pagead/js/adsbygoogle.js");
+async function verifyAnalytics() {
+  if (await exists(path.join(distRoot, "ads.txt"))) throw new Error("Unexpected ads.txt in site output");
+  for (const file of await listHtmlFiles(distRoot)) {
+    const html = await fs.readFile(file, "utf8");
+    const scripts = html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) ?? [];
+    if (scripts.some((script) => /googletagmanager\.com|google-analytics\.com|googlesyndication\.com|window\.(gtag|siteAnalytics)\b/.test(script))) {
+      throw new Error(`Unexpected Google tracking or advertising code in ${file}`);
+    }
+    const trackers = scripts.filter((script) => script.includes('src="https://cloud.umami.is/script.js"'));
+    const publicPage = html.includes('class="site-layout"');
+    if (trackers.length !== (publicPage ? 1 : 0)) throw new Error(`Unexpected Umami script count in ${file}`);
+    if (publicPage) {
+      const required = [
+        'data-website-id="39f00217-9557-4a69-aa71-5204aebc0527"',
+        'data-exclude-search="true"',
+        'data-exclude-hash="true"',
+        'data-do-not-track="true"',
+      ];
+      if (!required.every((attr) => trackers[0].includes(attr))) throw new Error(`Incorrect Umami configuration in ${file}`);
+    }
+  }
 }
 
 async function run() {
@@ -77,15 +95,15 @@ async function run() {
     if (await exists(path.join(distRoot, icon))) throw new Error(`[verify-site-output] unexpected icon: ${icon}`);
   }
 
+  await verifyAnalytics();
   const searchHtml = await fs.readFile(path.join(distRoot, "blog", "search", "index.html"), "utf8");
   const adminHtml = await fs.readFile(path.join(distRoot, "admin", "index.html"), "utf8");
   if (
     !adminHtml.includes('name="writer-api"') ||
     !adminHtml.includes('id="workspace"') ||
-    !adminHtml.includes('name="robots" content="noindex, nofollow"') ||
-    loadsAdsense(adminHtml)
+    !adminHtml.includes('name="robots" content="noindex, nofollow"')
   ) {
-    console.error("[verify-site-output] admin must contain the editor, API configuration, and noindex without ads");
+    console.error("[verify-site-output] admin must contain the editor, API configuration, and noindex");
     process.exit(1);
   }
   const searchScriptSrc = searchHtml.match(/<script[^>]+src="([^"]*blog-search[^"]*)"[^>]*>/)?.[1];
@@ -105,14 +123,9 @@ async function run() {
     process.exit(1);
   }
 
-  if (loadsAdsense(searchHtml)) {
-    console.error("[verify-site-output] blog search page must not load AdSense");
-    process.exit(1);
-  }
-
   const notFoundHtml = await fs.readFile(path.join(distRoot, "404.html"), "utf8");
-  if (!hasNoindexFollow(notFoundHtml) || loadsAdsense(notFoundHtml) || /http-equiv="refresh"/i.test(notFoundHtml)) {
-    console.error("[verify-site-output] 404 page must be noindex, ad-free, and free of automatic redirects");
+  if (!hasNoindexFollow(notFoundHtml) || /http-equiv="refresh"/i.test(notFoundHtml)) {
+    console.error("[verify-site-output] 404 page must be noindex and free of automatic redirects");
     process.exit(1);
   }
 
@@ -146,9 +159,7 @@ async function run() {
   }
 
   console.log(
-    `[verify-site-output] OK (${requiredFiles.join(
-      ", "
-    )}; search asset; ad-free utility pages; noindex pages; no empty categories; no removed templates)`
+    `[verify-site-output] OK (${requiredFiles.join(", ")}; search asset; public analytics; noindex pages; no empty categories; no removed templates)`
   );
 }
 

@@ -31,7 +31,6 @@ const landing = unlocalizedPath(path) === "/resources/";
   currentPath={path}
   canonicalHref={unlocalizedPath(path) === "/resources/digest/" ? localizedPath("/resources/", locale) : undefined}
   mainClass="resources-content"
-  disableAds
 >
   {section === "digest" && <link slot="head" rel="alternate" type="application/rss+xml" title="Weekly Digest" href="/resources/digest/rss.xml" />}
   <header class="page-header">

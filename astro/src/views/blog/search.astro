@@ -23,12 +23,7 @@ const searchConfigJson = toSafeJson([
 ]);
 ---
 
-<Layout
-  title="blog search"
-  description={localeText(locale, siteConfig.blogDescription, siteConfig.blogDescriptionKo)}
-  currentPath={l("/blog/")}
-  disableAds
->
+<Layout title="blog search" description={localeText(locale, siteConfig.blogDescription, siteConfig.blogDescriptionKo)} currentPath={l("/blog/")}>
   <section class="blog-header">
     <BlogHeading locale={locale} id="blog-search-heading" />
     <p data-i18n-key="search_all_posts">{t(locale, "search_all_posts")}</p>
