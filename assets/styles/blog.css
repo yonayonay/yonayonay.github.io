@@ -311,28 +311,7 @@ main {
   display: none;
 }
 
-.home-content .useful-info-card {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 1rem 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  white-space: normal;
-}
-
-.home-content .useful-info-block,
-.home-content .useful-info-rate-list {
-  display: block;
-}
-
-.home-content .useful-info-block {
-  margin-top: 0.65rem;
-}
-
 .favorite-title,
-.useful-info-title,
 .post-related h2 {
   font-family: inherit;
   text-transform: none;
@@ -972,27 +951,6 @@ html.post-share-is-open {
 
 .footer-divider {
   color: var(--text-muted);
-}
-
-.resources-useful-info {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  white-space: normal;
-  overflow: visible;
-  order: 0;
-}
-
-.resources-useful-info .useful-info-block {
-  display: block;
-  margin-top: 0.85rem;
-}
-
-.resources-useful-info .useful-info-rate-list {
-  display: grid;
 }
 
 .footer-links .language-option {
