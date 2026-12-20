@@ -17,7 +17,7 @@ I use [Umami Cloud](https://umami.is/privacy) for public page statistics without
 
 ## External content
 
-Video previews on this blog use local images. Selecting Play loads the [YouTube privacy-enhanced player](https://support.google.com/youtube/answer/171780?hl=en). Opening the direct link also connects you to YouTube. Google may receive your IP address, browser information and the video ID. The player can store data in your browser.
+Articles with videos use [YouTube’s privacy-enhanced mode](https://support.google.com/youtube/answer/171780?hl=en) (youtube-nocookie.com). When the player loads to show the thumbnail, Google may receive your IP address, browser information and the video ID even before you press play. Playing the video can send additional data to Google, and the player may store data in your browser. Opening the direct link takes you to YouTube. See [Google’s Privacy Policy](https://policies.google.com/privacy?hl=en).
 
 Some book reviews load images from WordPress.com. The Useful Info page requests Vancouver weather from Open-Meteo and exchange rates from Frankfurter. It uses fixed Vancouver coordinates, not your device location. If comments are enabled, they use GitHub and Giscus. These services can receive your IP address and browser information when content loads. Their privacy policies apply.
 
@@ -37,7 +37,7 @@ The private editor uses GitHub sign-in and Cloudflare to store drafts and login 
 
 ## 외부 콘텐츠
 
-영상 미리보기 이미지는 블로그에서 직접 제공합니다. 재생을 선택하면 [YouTube 개인정보 보호 강화 모드](https://support.google.com/youtube/answer/171780?hl=ko)로 플레이어를 불러옵니다. 직접 열기 링크를 선택해도 YouTube에 연결됩니다. 이때 IP 주소, 브라우저 정보, 영상 ID가 Google에 전달될 수 있으며 플레이어가 브라우저에 데이터를 저장할 수 있습니다.
+글에 삽입한 영상은 [YouTube 개인정보 보호 강화 모드](https://support.google.com/youtube/answer/171780?hl=ko)(youtube-nocookie.com)를 사용합니다. 썸네일을 표시하기 위해 플레이어를 불러올 때, 재생 버튼을 누르기 전에도 IP 주소, 브라우저 정보, 영상 ID가 Google에 전달될 수 있습니다. 영상을 재생하면 추가 정보가 Google에 전달될 수 있으며, 플레이어는 브라우저에 데이터를 저장할 수 있습니다. ‘YouTube에서 열기’를 누르면 YouTube로 이동합니다. 자세한 내용은 [Google 개인정보처리방침](https://policies.google.com/privacy?hl=ko)을 참고하세요.
 
 일부 서평은 WordPress.com에서 이미지를 불러옵니다. 생활 정보 페이지에서는 Open-Meteo에 밴쿠버 날씨를, Frankfurter에 환율을 요청합니다. 날씨에는 기기의 위치 대신 미리 정한 밴쿠버 좌표를 사용합니다. 댓글 기능을 켠 경우 GitHub와 Giscus를 이용합니다. 외부 콘텐츠를 불러올 때 해당 서비스에 IP 주소와 브라우저 정보가 전달될 수 있으며 각 서비스의 개인정보처리방침이 적용됩니다.
 
