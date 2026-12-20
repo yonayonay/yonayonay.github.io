@@ -1,6 +1,7 @@
 import { defineConfig } from "astro/config";
 import { unified } from "@astrojs/markdown-remark";
 import { writerChunks } from "../shared/build-chunks.mjs";
+import { bodyHeadings } from "./markdown-headings.mjs";
 import { markdownStrongFallback } from "./markdown-strong-fallback.mjs";
 import { markdownYoutube } from "./markdown-youtube.mjs";
 
@@ -8,7 +9,7 @@ export default defineConfig({
   site: "https://yonayonay.github.io",
   i18n: { defaultLocale: "en", locales: ["en", "ko"], routing: { prefixDefaultLocale: false } },
   markdown: {
-    processor: unified({ remarkPlugins: [markdownStrongFallback, markdownYoutube] }),
+    processor: unified({ remarkPlugins: [markdownStrongFallback, markdownYoutube], rehypePlugins: [bodyHeadings] }),
     shikiConfig: { theme: "github-dark-high-contrast" },
   },
   vite: { build: { rolldownOptions: { output: { codeSplitting: writerChunks() } } } },

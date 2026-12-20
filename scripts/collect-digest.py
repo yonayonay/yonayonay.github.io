@@ -37,7 +37,7 @@ def configured_sources(feeds, favorites):
 
 
 def article_url(value, base):
-    if not value:
+    if not value or not value.strip():
         return None
     url = urlsplit(urljoin(base, value.strip()))
     if url.scheme not in ("http", "https") or not url.hostname or url.username or url.password:
@@ -47,7 +47,11 @@ def article_url(value, base):
 
 
 def read_feed(xml, source):
-    root = ET.fromstring(xml)
+    try:
+        root = ET.fromstring(xml)
+    except LookupError as exc:
+        # ElementTree reports unknown XML encodings outside its normal ParseError.
+        raise ValueError("Unsupported feed encoding") from exc
     rss_namespace = ""
     if root.tag == ATOM + "feed":
         entries = root.findall(ATOM + "entry")
@@ -69,7 +73,7 @@ def read_feed(xml, source):
             title = entry.findtext(rss_namespace + "title")
             href = entry.findtext(rss_namespace + "link")
             when = entry.findtext("pubDate") or entry.findtext(DC_DATE)
-        if not title or not when:
+        if not title or not title.strip() or not when:
             continue
         try:
             url = article_url(href, source["feed"])
@@ -77,13 +81,16 @@ def read_feed(xml, source):
                 published = datetime.fromisoformat(when.strip().replace("Z", "+00:00"))
             except ValueError:
                 published = parsedate_to_datetime(when)
+            if not url or not published or published.tzinfo is None:
+                continue
+            published = published.astimezone(timezone.utc)
+            # Both the storage timestamp and the local edition date must be representable.
+            published.astimezone(ZONE)
         except (TypeError, ValueError, OverflowError):
-            continue
-        if not url or not published or published.tzinfo is None:
             continue
         items.append({
             "title": " ".join(title.split()), "url": url, "source": source["name"], "category": source["category"],
-            "published": published.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "published": published.isoformat(timespec="seconds").replace("+00:00", "Z"),
         })
     if entries and not items:
         raise ValueError("Feed has entries but none have a usable title, link and date")

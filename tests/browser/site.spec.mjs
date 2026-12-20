@@ -48,8 +48,15 @@ for (const width of [390, 1280]) {
       await expect.poll(() => resultLinks.evaluateAll((links) => links.map((link) => link.href).sort())).toEqual(expectedUrls);
       await accessible(page);
       await test.info().attach(`blog-${width}-${colorScheme}`, { body: await page.screenshot(), contentType: "image/png" });
-      await page.getByRole("link", { name: "파이썬 가비지 컬렉션", exact: true }).click();
-      await expect(page.locator("h1")).toContainText("파이썬");
+      // Two posts can share a title, and the thumbnail can have the same accessible name.
+      const article = index.find((post) => !post.external && post.title.includes(query));
+      expect(article).toBeDefined();
+      const url = new URL(article.href, page.url()).href;
+      const link = page.locator(`#blog-inline-search-results h2 > a[href="${url}"]`);
+      await expect(link).toHaveText(article.title);
+      await link.click();
+      await expect(page).toHaveURL(url);
+      await expect(page.locator("h1")).toHaveText(article.title);
       await accessible(page);
     });
   }

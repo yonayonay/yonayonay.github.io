@@ -17,6 +17,20 @@ class DigestTests(unittest.TestCase):
         self.assertEqual(configured([source, linked], favorites), [source, {**linked, "category": "Reading"}])
         self.assertEqual(configured([source, linked], []), [source])
 
+    def test_bad_encoding_is_isolated_and_invalid_entries_do_not_hide_valid_links(self):
+        broken = b'<?xml version="1.0" encoding="unknown-encoding"?><rss><channel/></rss>'
+        good = b"""<rss><channel>
+        <item><title> </title><link>/blank</link><pubDate>2026-12-15T08:00:00Z</pubDate></item>
+        <item><title>Missing link</title><link> </link><pubDate>2026-12-15T08:00:00Z</pubDate></item>
+        <item><title>Bad UTC date</title><link>/old</link><pubDate>0001-01-01T00:00:00+09:00</pubDate></item>
+        <item><title>Bad local date</title><link>/older</link><pubDate>0001-01-01T00:00:00Z</pubDate></item>
+        <item><title>Valid</title><link>/valid</link><pubDate>2026-12-15T08:00:00Z</pubDate></item>
+        </channel></rss>"""
+        feeds = [source, {**source, "name": "Broken"}]
+        results = collector["fetch_sources"](feeds, lambda feed: collector["read_feed"](good if feed == source else broken, feed))
+        self.assertEqual(list(results), ["Example"])
+        self.assertEqual([item["url"] for item in results["Example"]], ["https://example.com/valid"])
+
     def test_rss_one_uses_the_article_link_and_dublin_core_date(self):
         xml = b'''<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
         xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
