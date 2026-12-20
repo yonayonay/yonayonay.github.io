@@ -5,6 +5,7 @@ const locale = localeFromPath(Astro.url.pathname);
 const l = (path: string) => localizedPath(path, locale);
 import { getCollection } from "astro:content";
 import BlogHeading from "../components/BlogHeading.astro";
+import BlogSearchForm from "../components/BlogSearchForm.astro";
 import Layout from "../layouts/Layout.astro";
 import PostCard from "../components/PostCard.astro";
 import BlogCategoryFilter from "../components/BlogCategoryFilter.astro";
@@ -45,19 +46,7 @@ const profileImage = normalizeAssetPath(profile?.image);
       <h2 class="section-title" id="latest-posts-title">
         <span data-i18n-key="blog_recent">{t(locale, "blog_recent")}</span> <span class="feed-count">{latestPosts.length}</span>
       </h2>
-      <form class="blog-search-form home-search" action={l("/blog/search/")} method="get" role="search">
-        <input
-          class="blog-search-input"
-          type="search"
-          name="q"
-          placeholder={t(locale, "search_placeholder")}
-          aria-label="Search posts"
-          data-i18n-placeholder="search_placeholder"
-        />
-        <button class="blog-search-button" type="submit" data-i18n-key="search_button">
-          {t(locale, "search_button")}
-        </button>
-      </form>
+      <BlogSearchForm locale={locale} variant="home" />
     </div>
     {latestPosts.length === 0 && <p>{localeText(locale, "No English posts have been published yet.", "아직 발행된 한국어 글이 없습니다.")}</p>}
     <ul class="post-list">

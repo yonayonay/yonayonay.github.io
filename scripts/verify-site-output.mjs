@@ -61,15 +61,23 @@ async function verifyAnalytics() {
     if (scripts.some((script) => /googletagmanager\.com|google-analytics\.com|googlesyndication\.com|window\.(gtag|siteAnalytics)\b/.test(script))) {
       throw new Error(`Unexpected Google tracking or advertising code in ${file}`);
     }
-    const trackers = scripts.filter((script) => script.includes('src="https://cloud.umami.is/script.js"'));
+    if (
+      /<(?:iframe|img|script)\b[^>]*\bsrc=["'](?:https?:)?\/\/(?:[\w-]+\.)*(?:youtube(?:-nocookie)?\.com|ytimg\.com|cloud\.umami\.is)\//i.test(html)
+    ) {
+      throw new Error(`Embedded video, thumbnail or tracker loads without a privacy check in ${file}`);
+    }
+    const trackers = scripts.filter((script) => script.includes("https://cloud.umami.is/script.js"));
     const publicPage = html.includes('class="site-layout"');
     if (trackers.length !== (publicPage ? 1 : 0)) throw new Error(`Unexpected Umami script count in ${file}`);
     if (publicPage) {
+      if (!html.includes('name="referrer" content="strict-origin"')) throw new Error(`Missing referrer policy in ${file}`);
       const required = [
-        'data-website-id="39f00217-9557-4a69-aa71-5204aebc0527"',
-        'data-exclude-search="true"',
-        'data-exclude-hash="true"',
-        'data-do-not-track="true"',
+        "39f00217-9557-4a69-aa71-5204aebc0527",
+        "navigator.globalPrivacyControl",
+        "navigator.doNotTrack",
+        'excludeSearch: "true"',
+        'excludeHash: "true"',
+        'doNotTrack: "true"',
       ];
       if (!required.every((attr) => trackers[0].includes(attr))) throw new Error(`Incorrect Umami configuration in ${file}`);
     }

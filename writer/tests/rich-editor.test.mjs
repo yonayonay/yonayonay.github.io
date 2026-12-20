@@ -197,7 +197,7 @@ test("videos in lists and rich table cells survive editing, preview and site ren
   adapter.load(markdown);
   const processor = await createMarkdownProcessor({ remarkPlugins: [markdownYoutube] });
   const published = new JSDOM((await processor.render(markdown)).code);
-  for (const root of [document.querySelector(".tiptap"), content.previewBody(markdown), published.window.document]) {
+  for (const root of [document.querySelector(".tiptap"), content.previewBody(markdown)]) {
     assert.deepEqual(
       [...root.querySelectorAll("iframe")].map((frame) => frame.getAttribute("width")),
       ["320", "320", "320"]
@@ -206,5 +206,13 @@ test("videos in lists and rich table cells survive editing, preview and site ren
       assert.equal(root.querySelector(`${container} iframe`)?.src, "https://www.youtube-nocookie.com/embed/U0TXIXTzJEY");
     }
   }
+  const article = published.window.document;
+  assert.equal(article.querySelectorAll("iframe").length, 0);
+  assert.equal(article.querySelectorAll("a.youtube-preview").length, 3);
+  for (const anchor of article.querySelectorAll("a.youtube-preview")) {
+    assert.equal(anchor.href, url);
+    assert.equal(anchor.dataset.width, "320");
+  }
+  assert.ok(article.querySelector("td a.youtube-preview") && article.querySelector("li a.youtube-preview"));
   published.window.close();
 });

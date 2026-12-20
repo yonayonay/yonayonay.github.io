@@ -1,19 +1,31 @@
 import { parseFragment, serialize } from "parse5";
-import { youtubeFrameAttributes, youtubeVideo } from "../shared/youtube.mts";
+import { pixelWidth, youtubeVideo } from "../shared/youtube.mts";
+
+// A plain link works without JavaScript and never loads an embedded player on its own.
+function videoLink(video, width) {
+  const pixels = pixelWidth(width);
+  return {
+    class: "youtube-preview",
+    href: video.url,
+    rel: "noopener noreferrer",
+    target: "_blank",
+    ...(pixels ? { "data-width": pixels } : {}),
+  };
+}
 
 // Sized videos and videos inside rich tables are stored as HTML markers.
 function renderHtmlVideos(html) {
   const fragment = parseFragment(html);
   function visit(node) {
-    if (node.tagName === "p" && node.attrs.some((attr) => attr.name === "data-youtube") && node.childNodes.length === 1) {
-      const video = youtubeVideo(node.childNodes[0].value ?? "");
-      if (video) {
-        node.tagName = node.nodeName = "iframe";
-        node.attrs = Object.entries(youtubeFrameAttributes(video, node.attrs.find((attr) => attr.name === "data-width")?.value)).map(
-          ([name, value]) => ({ name, value })
-        );
-        node.childNodes = [];
-      }
+    const attr = (name) => node.attrs?.find((item) => item.name === name)?.value;
+    const marker = node.tagName === "p" && attr("data-youtube") !== undefined && node.childNodes.length === 1;
+    const source = marker ? node.childNodes[0].value : node.tagName === "iframe" ? attr("src") : null;
+    const video = source && youtubeVideo(source);
+    if (video) {
+      node.tagName = node.nodeName = "a";
+      node.attrs = Object.entries(videoLink(video, attr(marker ? "data-width" : "width"))).map(([name, value]) => ({ name, value }));
+      node.childNodes = [{ nodeName: "#text", value: "YouTube", parentNode: node }];
+      return;
     }
     node.childNodes?.forEach(visit);
   }
@@ -29,11 +41,11 @@ export function markdownYoutube() {
       if (node.type === "paragraph" && node.children.length === 1 && node.position) {
         const video = youtubeVideo(source.slice(node.position.start.offset, node.position.end.offset).trim());
         if (video) {
-          node.data = { hName: "iframe", hProperties: youtubeFrameAttributes(video), hChildren: [] };
+          node.data = { hName: "a", hProperties: videoLink(video), hChildren: [{ type: "text", value: "YouTube" }] };
           return;
         }
       }
-      if (node.type === "html" && /<p\s[^>]*\bdata-youtube[=\s>]/i.test(node.value)) node.value = renderHtmlVideos(node.value);
+      if (node.type === "html" && /<p\s[^>]*\bdata-youtube[=\s>]|<iframe\b/i.test(node.value)) node.value = renderHtmlVideos(node.value);
       node.children?.forEach(visit);
     }
     visit(tree);

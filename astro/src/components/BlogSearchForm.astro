@@ -1,0 +1,46 @@
+---
+import { localizedPath, type Locale } from "../lib/locale";
+import { t } from "../lib/messages";
+
+interface Props {
+  locale: Locale;
+  variant?: "home" | "inline" | "page";
+}
+
+const { locale, variant } = Astro.props;
+const prefix = variant === "inline" ? "blog-inline-search" : variant === "page" ? "blog-search" : undefined;
+---
+
+<form
+  class:list={["blog-search-form", { "home-search": variant === "home" }]}
+  id={prefix && `${prefix}-form`}
+  action={localizedPath("/blog/search/", locale)}
+  role="search"
+  data-search-navigation={!prefix || undefined}
+>
+  <!-- No name: even an early or script-free native submit must not send the search text. -->
+  <input
+    class="blog-search-input"
+    id={prefix && `${prefix}-input`}
+    type="search"
+    placeholder={t(locale, "search_placeholder")}
+    aria-label={t(locale, "search_placeholder")}
+    data-i18n-placeholder="search_placeholder"
+    autocomplete="off"
+  />
+  <button class="blog-search-button" type="submit" data-i18n-key="search_button">
+    {t(locale, "search_button")}
+  </button>
+</form>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>("[data-search-navigation]")) {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const url = new URL(form.action);
+      const q = form.querySelector("input")!.value.trim();
+      if (q) url.hash = new URLSearchParams({ q }).toString();
+      location.assign(url);
+    });
+  }
+</script>

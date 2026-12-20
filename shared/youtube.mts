@@ -22,7 +22,6 @@ export function youtubeVideo(value: string) {
   const seconds = parts ? Number(parts[1] ?? 0) * 3600 + Number(parts[2] ?? 0) * 60 + Number(parts[3] ?? 0) : 0;
   const timed = seconds > 0 && Number.isSafeInteger(seconds);
   return {
-    thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
     url: `https://youtu.be/${id}${timed ? `?t=${seconds}` : ""}`,
     src: `${youtubePlayerOrigin}/embed/${id}${timed ? `?start=${seconds}` : ""}`,
   };

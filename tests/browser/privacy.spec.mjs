@@ -1,0 +1,95 @@
+import { test, expect } from "@playwright/test";
+
+const origin = "https://yonayonay.github.io";
+const tracker = "https://cloud.umami.is/script.js";
+const videoPath = "/ko/blog/category/useful-tips/in-canada/warren-and-billinaire/";
+
+// Serve the built site under its public hostname, without allowing any network traffic off the test server.
+async function fixture(page) {
+  const external = [];
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) {
+      const response = await route.fetch({ url: "http://127.0.0.1:4321" + url.pathname + url.search });
+      return route.fulfill({ response });
+    }
+    external.push(url.href);
+    if (url.href === tracker) return route.fulfill({ contentType: "application/javascript", body: "" });
+    if (url.hostname === "www.youtube-nocookie.com") return route.fulfill({ contentType: "text/html", body: "Video" });
+    return route.abort();
+  });
+  return external;
+}
+
+for (const signal of ["dnt", "gpc", "none"]) {
+  test(`Umami and external media requests under ${signal}`, async ({ page }) => {
+    const external = await fixture(page);
+    await page.addInitScript((signal) => {
+      Object.defineProperty(navigator, "doNotTrack", { get: () => (signal === "dnt" ? "1" : null) });
+      Object.defineProperty(navigator, "globalPrivacyControl", { get: () => signal === "gpc" });
+    }, signal);
+    for (const path of ["/", "/ko/", "/ko/blog/", videoPath]) {
+      external.length = 0;
+      await page.goto(origin + path);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      expect(external).toEqual(signal === "none" ? [tracker] : []);
+      await expect(page.locator("iframe, img[src*='ytimg.com']")).toHaveCount(0);
+    }
+    if (signal === "none") {
+      await expect(page.locator("script[data-website-id]")).toHaveAttribute("data-exclude-search", "true");
+      await expect(page.locator("script[data-website-id]")).toHaveAttribute("data-exclude-hash", "true");
+    }
+  });
+}
+
+test.describe("mobile privacy", () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 740 } });
+
+  test("only a tap loads the video, with the original timestamp and width", async ({ page }) => {
+    const requests = await fixture(page);
+    await page.goto(origin + videoPath);
+    const play = page.getByRole("button", { name: /영상 재생/ });
+    await play.scrollIntoViewIfNeeded();
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await expect(page.locator(".youtube-preview")).toHaveAttribute("href", "https://youtu.be/2MHIcabnjrA?t=5171");
+    expect(requests).toEqual([tracker]);
+    const rect = await play.boundingBox();
+    expect(rect.width).toBeLessThanOrEqual(320);
+    await play.tap();
+    const frame = page.locator("iframe.youtube-player");
+    await expect(frame.contentFrame().getByText("Video")).toBeVisible();
+    await expect(frame).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/2MHIcabnjrA?start=5171&autoplay=1");
+    expect((await frame.boundingBox()).width).toBe(rect.width);
+    await page.goto(origin + "/blog/category/life-thoughts/opinions-is-my-own/sell-me-this-pen/");
+    await page.getByRole("button", { name: /Play video/ }).tap();
+    await expect(frame).toHaveAttribute("width", "800");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+
+  test("search links keep new queries off the network through reload, navigation and history", async ({ page }) => {
+    const requests = [];
+    await fixture(page);
+    page.on("request", (request) => requests.push(request.url(), request.headers().referer || ""));
+    const query = "C++ & privacyCheck #한글";
+    const box = page.getByRole("searchbox");
+    await page.goto(origin + "/ko/");
+    await box.fill(query);
+    await box.press("Enter");
+    await expect(page).toHaveURL(/\/ko\/blog\/search\/#q=/);
+    await page.reload();
+    await expect(box).toHaveValue(query);
+    await box.fill("파이썬");
+    await expect(page.locator("#blog-search-meta")).toContainText("파이썬");
+    await page.goBack();
+    await expect(box).toHaveValue(query);
+    await page.goForward();
+    await expect(box).toHaveValue("파이썬");
+    await page.locator("#blog-search-results h2 a").first().click();
+    await expect(page.locator(".post-body")).toBeVisible();
+    expect(requests.filter((value) => /[?&]q=|privacyCheck/i.test(value))).toEqual([]);
+    await page.goto(origin + "/blog/search/?q=IELTS");
+    await expect(page).toHaveURL(origin + "/blog/search/#q=IELTS");
+    await expect(box).toHaveValue("IELTS");
+    await expect(page.locator("#blog-search-results h2").first()).toContainText(/IELTS/i);
+  });
+});

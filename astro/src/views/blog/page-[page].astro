@@ -7,6 +7,7 @@ import { getCollection } from "astro:content";
 import BlogCategoryFilter from "../../components/BlogCategoryFilter.astro";
 import PostCard from "../../components/PostCard.astro";
 import BlogHeading from "../../components/BlogHeading.astro";
+import BlogSearchForm from "../../components/BlogSearchForm.astro";
 import Layout from "../../layouts/Layout.astro";
 import { listBlogCategoryTree, listBlogPosts, toBlogSummary } from "../../lib/blog";
 import { siteConfig } from "../../lib/site";
@@ -43,18 +44,7 @@ function getPageHref(page: number): string {
       {localeText(locale, siteConfig.blogDescription, siteConfig.blogDescriptionKo)} ·{" "}
       {localeText(locale, `Page ${pageIndex} of ${totalPages}`, `${totalPages}페이지 중 ${pageIndex}페이지`)}
     </p>
-    <form class="blog-search-form" action={l("/blog/search/")} method="get">
-      <input
-        class="blog-search-input"
-        type="search"
-        name="q"
-        placeholder={t(locale, "search_placeholder")}
-        data-i18n-placeholder="search_placeholder"
-      />
-      <button class="blog-search-button" type="submit" data-i18n-key="search_button">
-        {t(locale, "search_button")}
-      </button>
-    </form>
+    <BlogSearchForm locale={locale} />
     <BlogCategoryFilter categoryTree={categoryTree} totalCount={allPosts.length} isAllActive />
   </section>
 

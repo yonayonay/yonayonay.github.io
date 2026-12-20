@@ -1,6 +1,5 @@
 import type { CollectionEntry } from "astro:content";
 import { categoryName } from "../../../shared/category";
-import { youtubeVideo } from "../../../shared/youtube.mjs";
 import { slugify } from "../../../shared/slug";
 import { contentLocale, localizedPath, type Locale } from "./locale";
 import { normalizeAssetPath } from "./content";
@@ -611,15 +610,9 @@ export function toBlogSummary(post: CollectionEntry<"blog">): BlogSummary {
   const { href, external } = getBlogHref(post);
   const { thumbnail, previewImages } = getPostImages(post);
   const html = post.rendered?.html ?? "";
-  let hasVideo = /<video\b/i.test(html);
-  for (const frame of html.matchAll(/<iframe\b[^>]*?\ssrc=["']([^"']+)["']/gi)) {
-    const video = youtubeVideo(frame[1]);
-    if (video) {
-      hasVideo = true;
-      if (!previewImages.length) previewImages.push(video.thumbnail);
-      break;
-    }
-  }
+  const hasYoutube = /<a\b[^>]*\bclass=["']youtube-preview["']/i.test(html);
+  const hasVideo = hasYoutube || /<video\b/i.test(html);
+  if (hasYoutube && !previewImages.length) previewImages.push("/assets/img/video-poster.svg");
 
   return {
     pinned: post.data.pinned === true,

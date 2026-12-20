@@ -174,7 +174,8 @@ test("blog search keeps text entered while the index is loading", async ({ page 
   }
   await expect(page.locator("#blog-inline-search-meta")).toContainText("파이썬");
   await expect(page.getByRole("searchbox")).toHaveValue("파이썬");
-  expect(new URL(page.url()).searchParams.get("q")).toBe("파이썬");
+  expect(new URLSearchParams(new URL(page.url()).hash.slice(1)).get("q")).toBe("파이썬");
+  expect(new URL(page.url()).search).toBe("");
 });
 
 test("only the selected blog group shows its subcategories, including on paginated lists", async ({ page, request }) => {
@@ -391,9 +392,9 @@ test("admin offers separate English and Korean SEO descriptions without changing
   await page.locator("#logout").click();
 });
 
-test("YouTube frames load in the editor, preview and published article", async ({ page }) => {
+test("YouTube loads on demand in public articles and immediately in the editor and preview", async ({ page }) => {
   const videoId = "U0TXIXTzJEY";
-  await page.route(`https://www.youtube-nocookie.com/embed/${videoId}`, (route) =>
+  await page.route(`https://www.youtube-nocookie.com/embed/${videoId}*`, (route) =>
     route.fulfill({ contentType: "text/html", body: "<title>Video fixture</title><p>Player loaded</p>" })
   );
   async function expectPlayer(selector) {
@@ -405,11 +406,13 @@ test("YouTube frames load in the editor, preview and published article", async (
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ko/blog/2026/2026-half-retrospect/");
+  await expect(page.locator(".post-body iframe")).toHaveCount(0);
+  await page.getByRole("button", { name: /영상 재생/ }).click();
   await expectPlayer(".post-body iframe.youtube-player");
   await page.goto("/ko/blog/");
   await page.getByRole("searchbox").fill("낙관적 비관주의");
   const videoCard = page.locator('#blog-inline-search-results .post-card-media[href*="optimistic-pessimism"] .post-card-preview--1 img').first();
-  await expect(videoCard).toHaveAttribute("src", "https://i.ytimg.com/vi/l-oCt441--E/hqdefault.jpg");
+  await expect(videoCard).toHaveAttribute("src", "http://127.0.0.1:4321/assets/img/video-poster.svg");
   await page.goto("/admin/");
   await page.getByRole("link", { name: "GitHub로 로그인" }).click();
   await page.locator("#new-post").click();

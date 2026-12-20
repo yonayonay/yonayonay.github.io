@@ -78,6 +78,7 @@ function isActive(href: string, path: string): boolean {
 <html lang={lang}>
   <head>
     <meta charset="UTF-8" />
+    <meta name="referrer" content="strict-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
@@ -104,16 +105,22 @@ function isActive(href: string, path: string): boolean {
     <meta name="twitter:image" content={socialImage} />
     {siteConfig.xHandle && <meta name="twitter:site" content={`@${siteConfig.xHandle}`} />}
     {siteConfig.xHandle && <meta name="twitter:creator" content={`@${siteConfig.xHandle}`} />}
-    <script
-      is:inline
-      defer
-      src="https://cloud.umami.is/script.js"
-      data-website-id="39f00217-9557-4a69-aa71-5204aebc0527"
-      data-domains={Astro.site?.hostname}
-      data-exclude-search="true"
-      data-exclude-hash="true"
-      data-do-not-track="true"
-    ></script>
+    <script is:inline define:vars={{ siteHost: Astro.site?.hostname }}>
+      (() => {
+        const dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+        if (location.hostname !== siteHost || navigator.globalPrivacyControl || ["1", "yes"].includes(String(dnt))) return;
+        const tracker = document.createElement("script");
+        tracker.src = "https://cloud.umami.is/script.js";
+        Object.assign(tracker.dataset, {
+          websiteId: "39f00217-9557-4a69-aa71-5204aebc0527",
+          domains: siteHost,
+          excludeSearch: "true",
+          excludeHash: "true",
+          doNotTrack: "true",
+        });
+        document.head.append(tracker);
+      })();
+    </script>
     <slot name="head" />
     <script is:inline>
       (() => {
@@ -124,7 +131,7 @@ function isActive(href: string, path: string): boolean {
         document.documentElement.dataset.theme = theme;
       })();
     </script>
-    <link rel="stylesheet" href="/assets/styles/global.css?v=20261218-1" />
+    <link rel="stylesheet" href="/assets/styles/global.css?v=20261219-1" />
     <link rel="stylesheet" href="/assets/styles/blog.css?v=20261218-1" />
   </head>
   <body class="site-layout">
@@ -357,6 +364,9 @@ function isActive(href: string, path: string): boolean {
           }
         });
       })();
+    </script>
+    <script>
+      import "../scripts/youtube";
     </script>
   </body>
 </html>
