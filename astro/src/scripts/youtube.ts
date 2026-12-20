@@ -10,27 +10,10 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>("a.youtube-previ
   const width = pixelWidth(link.dataset.width);
   if (width) wrapper.style.width = `${width}px`;
 
-  const play = document.createElement("button");
-  play.type = "button";
-  play.className = "youtube-play";
-  play.textContent = korean ? "영상 재생" : "Play video";
-  const note = document.createElement("small");
-  note.textContent = korean ? "재생하면 YouTube에 연결됩니다." : "Playing connects you to YouTube.";
-  play.append(note);
-  play.addEventListener("click", () => {
-    const frame = document.createElement("iframe");
-    const attributes = youtubeFrameAttributes(video, width);
-    const url = new URL(video.src);
-    url.searchParams.set("autoplay", "1");
-    attributes.src = url.href;
-    attributes.allow = "autoplay; " + attributes.allow;
-    attributes.loading = "eager";
-    for (const [key, value] of Object.entries(attributes)) frame.setAttribute(key, value);
-    play.replaceWith(frame);
-    frame.focus({ preventScroll: true });
-  });
+  const frame = document.createElement("iframe");
+  for (const [key, value] of Object.entries(youtubeFrameAttributes(video, width))) frame.setAttribute(key, value);
 
   link.textContent = korean ? "YouTube에서 열기 ↗" : "Open on YouTube ↗";
   link.replaceWith(wrapper);
-  wrapper.append(play, link);
+  wrapper.append(frame, link);
 }

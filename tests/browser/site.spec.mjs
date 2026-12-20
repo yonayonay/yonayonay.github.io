@@ -392,7 +392,7 @@ test("admin offers separate English and Korean SEO descriptions without changing
   await page.locator("#logout").click();
 });
 
-test("YouTube loads on demand in public articles and immediately in the editor and preview", async ({ page }) => {
+test("YouTube loads in public articles, the editor and preview while list cards stay local", async ({ page }) => {
   const videoId = "U0TXIXTzJEY";
   await page.route(`https://www.youtube-nocookie.com/embed/${videoId}*`, (route) =>
     route.fulfill({ contentType: "text/html", body: "<title>Video fixture</title><p>Player loaded</p>" })
@@ -406,8 +406,6 @@ test("YouTube loads on demand in public articles and immediately in the editor a
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/ko/blog/2026/2026-half-retrospect/");
-  await expect(page.locator(".post-body iframe")).toHaveCount(0);
-  await page.getByRole("button", { name: /영상 재생/ }).click();
   await expectPlayer(".post-body iframe.youtube-player");
   await page.goto("/ko/blog/");
   await page.getByRole("searchbox").fill("낙관적 비관주의");
