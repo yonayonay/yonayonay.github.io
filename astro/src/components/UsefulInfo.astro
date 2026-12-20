@@ -1,247 +1,290 @@
 ---
 import type { SiteSettings } from "../../../writer/src/site-settings";
+import { localeFromPath, localeText } from "../lib/locale";
+
 interface Props {
   config: SiteSettings["usefulInfo"];
 }
-const usefulInfo = { ...Astro.props.config, locationLabel: Astro.props.config.location };
+const { config } = Astro.props;
+const locale = localeFromPath(Astro.url.pathname);
+const label = (en: string, ko: string) => localeText(locale, en, ko);
+const cities = [
+  ["America/Vancouver", label("Vancouver", "밴쿠버")],
+  ["America/Toronto", label("Toronto", "토론토")],
+  ["Asia/Seoul", label("Seoul", "서울")],
+];
+const currencies = [config.baseCurrency, ...config.targetCurrencies];
+const travel = [
+  ["TransLink", label("Bus and SkyTrain alerts", "버스·스카이트레인 운행 알림"), "https://www.translink.ca/alerts"],
+  ["DriveBC", label("Road closures and cameras", "도로 통제·교통 카메라"), "https://www.drivebc.ca/"],
+  ["BC Ferries", label("Sailings and vehicle space", "페리 운항·차량 탑승 여유"), "https://www.bcferries.com/current-conditions"],
+  ["YVR", label("Flight arrivals and departures", "밴쿠버 공항 출도착"), "https://www.yvr.ca/en/passengers/flights"],
+];
 ---
 
-{usefulInfo.enabled && (
-  <>
-    <section
-      class="card useful-info-card resources-useful-info"
-      data-useful-info
-      data-location={usefulInfo.locationLabel}
-      data-lat={String(usefulInfo.latitude)}
-      data-lon={String(usefulInfo.longitude)}
-      data-base-currency={usefulInfo.baseCurrency}
-      data-target-currencies={usefulInfo.targetCurrencies.join(",")}
-    >
-      <h2 class="useful-info-title">Useful Info</h2>
-      <p class="useful-info-location">{usefulInfo.locationLabel}</p>
-      <div class="useful-info-block">
-        <p class="useful-info-label">Weather</p>
-        <p class="useful-info-value" data-weather-temp>
-          --
-        </p>
-        <p class="useful-info-meta" data-weather-desc>
-          Loading weather...
-        </p>
-      </div>
-      <div class="useful-info-block">
-        <p class="useful-info-label">Exchange</p>
-        <ul class="useful-info-rate-list" data-exchange-list>
-          <li class="useful-info-meta">Loading exchange rates...</li>
-        </ul>
+{config.enabled && (
+  <div data-useful-info>
+    <noscript>{label("Enable JavaScript for clocks, weather and exchange rates.", "시각, 날씨, 환율을 보려면 자바스크립트를 켜 주세요.")}</noscript>
+    <div class="live" hidden>
+      <section class="clocks" aria-label={label("Local times", "도시별 시각")}>
+        {cities.map(([zone, city]) => (
+          <div data-zone={zone}>
+            <strong>{city}</strong>
+            <time>--:--</time>
+            <small></small>
+          </div>
+        ))}
+      </section>
+
+      <section class="panel" data-weather data-lat={config.latitude} data-lon={config.longitude}>
+        <h2>
+          {label("Weather", "날씨")} <small>{config.location}</small>
+        </h2>
+        <p role="status">{label("Loading weather…", "날씨를 불러오는 중…")}</p>
+        <div data-conditions hidden>
+          <div class="current">
+            <strong data-weather-temp></strong>
+            <span data-weather-desc></span>
+            <small data-feels></small>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{label("Day", "날짜")}</th>
+                <th scope="col">{label("Low / High", "최저 / 최고")}</th>
+                <th scope="col">{label("Precip. chance", "강수 확률")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: 3 }, () => (
+                <tr>
+                  <th scope="row"></th>
+                  <td></td>
+                  <td></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="note" data-sun></p>
+        </div>
+        <a class="source" href="https://open-meteo.com/" rel="noreferrer">
+          Open-Meteo ↗
+        </a>
+      </section>
+
+      <section class="panel" data-exchange>
+        <h2>{label("Currency converter", "환율 계산기")}</h2>
+        <p role="status">{label("Loading rates…", "환율을 불러오는 중…")}</p>
+        <div data-calculator hidden>
+          <div class="amount">
+            <input type="number" inputmode="decimal" min="0" step="any" value="100" autocomplete="off" aria-label={label("Amount", "금액")} />
+            <select aria-label={label("From currency", "기준 통화")}>
+              {currencies.map((code) => (
+                <option selected={code === "CAD"}>{code}</option>
+              ))}
+            </select>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            {currencies.map((code) => (
+              <div class="result" data-currency={code} hidden>
+                <span>{code}</span>
+                <strong></strong>
+                <small></small>
+              </div>
+            ))}
+          </div>
+          <p class="note" data-rates-date></p>
+        </div>
+        <a class="source" href="https://frankfurter.dev/" rel="noreferrer">
+          Frankfurter ↗
+        </a>
+      </section>
+    </div>
+
+    <section class="travel">
+      <h2>{label("Getting around Vancouver and BC", "밴쿠버·BC주 교통 정보")}</h2>
+      <div>
+        {travel.map(([provider, title, href]) => (
+          <a href={href} rel="noreferrer">
+            <span>
+              {title}
+              <small>{provider}</small>
+            </span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        ))}
       </div>
     </section>
-    <script is:inline>
-      (() => {
-        const panel = document.querySelector("[data-useful-info]");
-        if (!(panel instanceof HTMLElement)) {
-          return;
-        }
-
-        const latitude = Number(panel.dataset.lat);
-        const longitude = Number(panel.dataset.lon);
-        const baseCurrency = (panel.dataset.baseCurrency || "USD").toUpperCase();
-        const targetCurrencies = (panel.dataset.targetCurrencies || "")
-          .split(",")
-          .map((item) => item.trim().toUpperCase())
-          .filter((item) => /^[A-Z]{3}$/.test(item));
-
-        const weatherTempNode = panel.querySelector("[data-weather-temp]");
-        const weatherDescNode = panel.querySelector("[data-weather-desc]");
-        const exchangeListNode = panel.querySelector("[data-exchange-list]");
-
-        const weatherCodeMap = {
-          0: "Clear",
-          1: "Mainly clear",
-          2: "Partly cloudy",
-          3: "Overcast",
-          45: "Fog",
-          48: "Rime fog",
-          51: "Light drizzle",
-          53: "Drizzle",
-          55: "Heavy drizzle",
-          61: "Light rain",
-          63: "Rain",
-          65: "Heavy rain",
-          71: "Light snow",
-          73: "Snow",
-          75: "Heavy snow",
-          80: "Rain showers",
-          81: "Heavy showers",
-          82: "Violent showers",
-          95: "Thunderstorm",
-        };
-
-        function setWeatherFallback() {
-          if (weatherTempNode) {
-            weatherTempNode.textContent = "--";
-          }
-          if (weatherDescNode) {
-            weatherDescNode.textContent = "Weather unavailable";
-          }
-        }
-
-        function setExchangeFallback() {
-          if (!exchangeListNode) {
-            return;
-          }
-          exchangeListNode.innerHTML = "";
-          const fallbackItem = document.createElement("li");
-          fallbackItem.className = "useful-info-meta";
-          fallbackItem.textContent = "Exchange rates unavailable";
-          exchangeListNode.appendChild(fallbackItem);
-        }
-
-        function parseExchangeRates(payload) {
-          const parsedRates = {};
-
-          if (payload && typeof payload === "object" && !Array.isArray(payload)) {
-            const nestedRates = payload.rates;
-            if (nestedRates && typeof nestedRates === "object") {
-              Object.entries(nestedRates).forEach(([currency, value]) => {
-                const rate = Number(value);
-                if (/^[A-Z]{3}$/.test(currency) && Number.isFinite(rate)) {
-                  parsedRates[currency] = rate;
-                }
-              });
-            }
-          }
-
-          if (Array.isArray(payload)) {
-            payload.forEach((entry) => {
-              if (!entry || typeof entry !== "object") {
-                return;
-              }
-              const quote = typeof entry.quote === "string" ? entry.quote.trim().toUpperCase() : "";
-              const rate = Number(entry.rate);
-              if (/^[A-Z]{3}$/.test(quote) && Number.isFinite(rate)) {
-                parsedRates[quote] = rate;
-              }
-            });
-          }
-
-          return parsedRates;
-        }
-
-        async function loadWeather() {
-          if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-            setWeatherFallback();
-            return;
-          }
-
-          const weatherUrl = new URL("https://api.open-meteo.com/v1/forecast");
-          weatherUrl.searchParams.set("latitude", String(latitude));
-          weatherUrl.searchParams.set("longitude", String(longitude));
-          weatherUrl.searchParams.set("current", "temperature_2m,weather_code");
-          weatherUrl.searchParams.set("timezone", "auto");
-
-          try {
-            const response = await fetch(weatherUrl.toString());
-            if (!response.ok) {
-              throw new Error("weather-fetch-failed");
-            }
-
-            const data = await response.json();
-            const temperature = data?.current?.temperature_2m;
-            const weatherCode = Number(data?.current?.weather_code);
-
-            if (weatherTempNode) {
-              weatherTempNode.textContent = typeof temperature === "number" ? `${temperature.toFixed(1)}°C` : "--";
-            }
-            if (weatherDescNode) {
-              weatherDescNode.textContent = weatherCodeMap[weatherCode] ?? "Current conditions";
-            }
-          } catch {
-            setWeatherFallback();
-          }
-        }
-
-        async function loadExchangeRates() {
-          if (!exchangeListNode || targetCurrencies.length === 0) {
-            return;
-          }
-
-          const exchangeUrls = [
-            (() => {
-              const url = new URL("https://api.frankfurter.dev/v1/latest");
-              url.searchParams.set("base", baseCurrency);
-              url.searchParams.set("symbols", targetCurrencies.join(","));
-              return url;
-            })(),
-            (() => {
-              const url = new URL("https://api.frankfurter.app/latest");
-              url.searchParams.set("from", baseCurrency);
-              url.searchParams.set("to", targetCurrencies.join(","));
-              return url;
-            })(),
-            (() => {
-              const url = new URL("https://api.frankfurter.dev/v2/rates");
-              url.searchParams.set("base", baseCurrency);
-              url.searchParams.set("quotes", targetCurrencies.join(","));
-              return url;
-            })(),
-          ];
-
-          try {
-            let rates = null;
-
-            for (const exchangeUrl of exchangeUrls) {
-              try {
-                const response = await fetch(exchangeUrl.toString(), {
-                  headers: { accept: "application/json" },
-                });
-
-                if (!response.ok) {
-                  continue;
-                }
-
-                const data = await response.json();
-                const parsedRates = parseExchangeRates(data);
-                if (Object.keys(parsedRates).length > 0) {
-                  rates = parsedRates;
-                  break;
-                }
-              } catch {
-                continue;
-              }
-            }
-
-            if (!rates) {
-              throw new Error("exchange-fetch-failed");
-            }
-
-            exchangeListNode.innerHTML = "";
-            targetCurrencies.forEach((currency) => {
-              const rate = Number(rates[currency]);
-              const listItem = document.createElement("li");
-              listItem.className = "useful-info-rate-item";
-              listItem.textContent = Number.isFinite(rate)
-                ? `1 ${baseCurrency} = ${rate.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${currency}`
-                : `1 ${baseCurrency} = -- ${currency}`;
-              exchangeListNode.appendChild(listItem);
-            });
-
-            const cadRate = Number(rates.CAD);
-            const krwRate = Number(rates.KRW);
-            if (Number.isFinite(cadRate) && cadRate > 0 && Number.isFinite(krwRate)) {
-              const cadToKrw = krwRate / cadRate;
-              const crossItem = document.createElement("li");
-              crossItem.className = "useful-info-rate-item";
-              crossItem.textContent = `1 CAD = ${cadToKrw.toLocaleString(undefined, { maximumFractionDigits: 2 })} KRW`;
-              exchangeListNode.appendChild(crossItem);
-            }
-          } catch {
-            setExchangeFallback();
-          }
-        }
-
-        void loadWeather();
-        void loadExchangeRates();
-      })();
-    </script>
-  </>
+  </div>
 )}
+
+<script>
+  import "../scripts/useful-info";
+</script>
+
+<style>
+  [data-useful-info] {
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+  }
+  .live:not([hidden]),
+  .travel > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+  .clocks {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    text-align: center;
+    padding: 0.5rem 0;
+  }
+  .clocks div + div {
+    border-left: 1px solid var(--line);
+  }
+  .clocks strong {
+    font-size: 0.9rem;
+  }
+  time,
+  .current strong {
+    display: block;
+    font-size: clamp(1.6rem, 5vw, 2rem);
+    line-height: 1.35;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+  }
+  h2,
+  p {
+    margin: 0;
+  }
+  h2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-size: 1.1rem;
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: clamp(0.875rem, 3vw, 1.4rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  small,
+  .note,
+  .source,
+  [role="status"],
+  thead th {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 400;
+  }
+  .panel:has([role="status"]:not([hidden])) {
+    min-height: 20rem;
+  }
+  .current {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 0.65rem;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.8rem 0;
+    text-align: right;
+    font-size: 0.92rem;
+  }
+  th,
+  td {
+    padding: 0.28rem 0;
+    text-align: inherit;
+  }
+  th:first-child {
+    text-align: left;
+  }
+  tbody tr,
+  .result {
+    border-top: 1px solid var(--line);
+  }
+  .amount {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+  }
+  input,
+  select {
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0.5rem;
+    font: inherit;
+    font-size: 1rem;
+    min-height: 44px;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+  select {
+    cursor: pointer;
+  }
+  .result:not([hidden]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 0.4rem;
+    align-items: baseline;
+    padding: 0.4rem 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .result strong {
+    font-size: 1.15rem;
+  }
+  .result small {
+    grid-column: 1 / -1;
+  }
+  .note {
+    margin-top: 0.5rem;
+  }
+  .source {
+    margin-top: auto;
+    align-self: flex-start;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .travel {
+    margin-top: 1.75rem;
+  }
+  .travel > div {
+    row-gap: 0;
+    margin-top: 0.6rem;
+  }
+  .travel a {
+    border-top: 1px solid var(--line);
+    padding: 0.75rem 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-weight: 550;
+  }
+  .travel small {
+    display: block;
+  }
+  @media (max-width: 700px) {
+    .live:not([hidden]),
+    .travel > div {
+      grid-template-columns: 1fr;
+    }
+    .clocks small {
+      font-size: 0.78rem;
+    }
+  }
+</style>

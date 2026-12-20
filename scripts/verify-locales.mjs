@@ -69,9 +69,7 @@ for (const locale of ["en", "ko"]) {
     const footerLabels = [...footer.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((match) => textContent(parseFragment(match[1])).trim());
     assert.deepEqual(
       footerLabels,
-      ["Privacy", "Sitemap", locale === "ko" ? "RSS 구독" : "Subscribe via RSS", "Email", "GitHub", "X", "Resources", "Login", "EN", "KR"].filter(
-        (label) => footerLabels.includes(label)
-      ),
+      ["Privacy", "Sitemap", "RSS", "Email", "GitHub", "X", "Resources", "Login", "EN", "KR"].filter((label) => footerLabels.includes(label)),
       "Footer links must keep the requested order"
     );
     if (page === "") {

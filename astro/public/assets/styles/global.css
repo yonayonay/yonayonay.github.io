@@ -578,65 +578,6 @@ main {
   gap: 0.9rem;
 }
 
-.useful-info-card {
-  padding: 0.85rem 0.95rem;
-}
-
-.useful-info-title {
-  margin: 0;
-  font-family: "IBM Plex Mono", "SFMono-Regular", Menlo, monospace;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.useful-info-location {
-  margin: 0.35rem 0 0;
-  color: var(--text-muted);
-  font-size: 0.82rem;
-}
-
-.useful-info-block {
-  margin-top: 0.75rem;
-}
-
-.useful-info-label {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 0.74rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.useful-info-value {
-  margin: 0.2rem 0 0;
-  color: var(--text);
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.useful-info-meta {
-  margin: 0.18rem 0 0;
-  color: var(--text-muted);
-  font-size: 0.82rem;
-}
-
-.useful-info-rate-list {
-  list-style: none;
-  margin: 0.3rem 0 0;
-  padding: 0;
-  display: grid;
-  gap: 0.28rem;
-}
-
-.useful-info-rate-item {
-  margin: 0;
-  color: var(--text);
-  font-size: 0.84rem;
-}
-
 @media (min-width: 1360px) {
   .home-intro {
     --home-rail-top: calc(68px + 2.2rem);
@@ -672,18 +613,6 @@ main {
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-right: 0.25rem;
-    scrollbar-gutter: stable;
-  }
-
-  .home-intro--with-useful-info .home-right-rail {
-    --useful-rail-width: min(220px, calc((100vw - var(--max-width)) / 2 - 1.2rem));
-    position: fixed;
-    top: var(--home-rail-top);
-    right: calc((100vw - var(--max-width)) / 2 - var(--useful-rail-width) - 1rem);
-    width: var(--useful-rail-width);
-    max-height: calc(100vh - var(--home-rail-top) - var(--home-rail-bottom-gap));
-    overflow-y: auto;
-    overscroll-behavior: contain;
     scrollbar-gutter: stable;
   }
 }
@@ -758,63 +687,6 @@ main {
   .home-right-rail {
     display: contents;
   }
-
-  .useful-info-card {
-    margin-bottom: 1rem;
-  }
-
-  .useful-info-card {
-    width: 100vw;
-    margin-left: calc(50% - 50vw);
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    overflow-x: auto;
-    border-inline: 0;
-    border-top: 0;
-    border-radius: 0;
-    padding: 0.5rem max(1rem, calc((100vw - var(--max-width)) / 2));
-    white-space: nowrap;
-  }
-
-  .useful-info-title {
-    flex: 0 0 auto;
-  }
-
-  .useful-info-location {
-    flex: 0 0 auto;
-    margin: 0;
-    font-size: 0.78rem;
-  }
-
-  .useful-info-block {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: baseline;
-    gap: 0.35rem;
-    margin: 0;
-  }
-
-  .useful-info-value {
-    margin: 0;
-    font-size: 1.05rem;
-  }
-
-  .useful-info-meta {
-    margin: 0;
-  }
-
-  .useful-info-rate-list {
-    display: flex;
-    gap: 0.7rem;
-    margin: 0;
-  }
-
-  .useful-info-meta,
-  .useful-info-rate-item {
-    font-size: 0.78rem;
-    line-height: 1.35;
-  }
 }
 
 @media (max-width: 899px) {
@@ -831,12 +703,8 @@ main {
     order: 2;
   }
 
-  .hero-side > .card:not(.useful-info-card) {
+  .hero-side > .card {
     order: 3;
-  }
-
-  .useful-info-card {
-    order: 1;
   }
 }
 
@@ -2077,26 +1945,6 @@ figure[data-image-caption] > figcaption {
   .home-intro > .home-right-rail {
     order: 2;
     display: block;
-  }
-
-  .useful-info-card {
-    display: block;
-    width: 100%;
-    margin: 0;
-    padding: 1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    white-space: normal;
-  }
-
-  .useful-info-block {
-    display: block;
-    margin-top: 0.75rem;
-  }
-
-  .useful-info-rate-list {
-    display: grid;
-    gap: 0.35rem;
   }
 
   .hero {

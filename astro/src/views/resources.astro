@@ -21,7 +21,13 @@ const tabs = [
   ...(siteSettings.usefulInfo.enabled ? [{ section: "useful-info", label: label("Useful Info", "생활 정보") }] : []),
 ];
 const title = tabs.find((tab) => tab.section === section)?.label ?? label("Resources", "유용한 자료");
-const description = localeText(locale, siteSettings.resourcesDescription, siteSettings.resourcesDescriptionKo);
+const description =
+  section === "useful-info"
+    ? label(
+        "Check the time in Canada and Korea, the local forecast, exchange rates and travel updates in BC.",
+        "캐나다와 한국의 시각, 날씨와 환율, BC주 교통 정보를 한곳에서 확인하세요."
+      )
+    : localeText(locale, siteSettings.resourcesDescription, siteSettings.resourcesDescriptionKo);
 const landing = unlocalizedPath(path) === "/resources/";
 ---
 
@@ -74,5 +80,11 @@ const landing = unlocalizedPath(path) === "/resources/";
     color: var(--text);
     border-color: var(--accent);
     font-weight: 650;
+  }
+  @media (max-width: 360px) {
+    .resource-tabs {
+      column-gap: 0.8rem;
+      font-size: 0.9rem;
+    }
   }
 </style>

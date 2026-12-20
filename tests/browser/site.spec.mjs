@@ -100,9 +100,10 @@ test.describe("mobile RSS subscriptions", () => {
       });
       for (const path of ["", "blog/", "blog/search/"]) {
         await page.goto(prefix + path);
-        for (const parent of [".blog-heading", "footer"]) {
-          await expect(page.locator(parent).getByRole("link", { name: label })).toHaveAttribute("href", feed);
-        }
+        await expect(page.locator(".blog-heading").getByRole("link", { name: label })).toHaveAttribute("href", feed);
+        const footerFeed = page.locator("footer").getByRole("link", { name: "RSS", exact: true });
+        await expect(footerFeed).toHaveText("RSS");
+        await expect(footerFeed).toHaveAttribute("href", feed);
       }
       const index = await (await request.get(`${prefix}blog/search-index.json`)).json();
       await page.goto(index.find((post) => !post.external).href);
