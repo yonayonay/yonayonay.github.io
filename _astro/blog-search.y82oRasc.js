@@ -166,15 +166,24 @@
     }
   }
 
-  function updateUrl(query) {
-    const nextUrl = new URL(window.location.href);
-    nextUrl.searchParams.delete("tag");
-    if (query) {
-      nextUrl.searchParams.set("q", query);
-    } else {
-      nextUrl.searchParams.delete("q");
+  function queryFromUrl() {
+    const url = new URL(location.href);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    const q = fragment.get("q") ?? url.searchParams.get("q") ?? "";
+    // Old shared links reach the host once. Remove their query before further navigation.
+    if (url.searchParams.has("q")) updateUrl(q, false);
+    return q;
+  }
+
+  function updateUrl(q, push) {
+    const url = new URL(location.href);
+    url.searchParams.delete("q");
+    url.searchParams.delete("tag");
+    url.hash = q ? new URLSearchParams({ q }).toString() : "";
+    if (url.href !== location.href) {
+      if (push) history.pushState(null, "", url);
+      else history.replaceState(null, "", url);
     }
-    window.history.replaceState(null, "", nextUrl);
   }
 
   function getSearchMatches(posts, query) {
@@ -209,10 +218,9 @@
       return;
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const urlQuery = params.get("q") || "";
+    const urlQuery = queryFromUrl();
     if (!input.value) input.value = urlQuery;
-    const posts = await loadPosts(config);
+    const loading = loadPosts(config);
     const mode = config.mode === "search-page" ? "search-page" : "inline";
     const heading = mode === "search-page" ? document.getElementById("blog-search-heading") : null;
     const defaultHeading = heading?.textContent;
@@ -251,51 +259,55 @@
       }
     };
 
-    const runSearch = (rawQuery, mutateUrl = false) => {
-      const trimmedQuery = rawQuery.trim();
+    let posts;
+    const render = () => {
+      if (!posts) return;
+      if (heading) heading.textContent = defaultHeading;
+      const rawQuery = input.value.trim();
       const query = normalize(rawQuery);
-
-      if (mutateUrl) {
-        updateUrl(trimmedQuery);
-        if (heading) heading.textContent = defaultHeading;
+      const tag = mode === "search-page" && !rawQuery ? new URLSearchParams(location.search).get("tag")?.trim() : "";
+      if (tag) {
+        const tagKey = (value) => value.trim().normalize("NFC").toLowerCase();
+        const selectedKey = tagKey(tag);
+        const matches = posts.filter((post) => post.tags?.some((value) => tagKey(value) === selectedKey)).sort((a, b) => b.dateValue - a.dateValue);
+        renderPosts(resultsContainer, matches);
+        const label = tag.startsWith("#") ? tag : `#${tag}`;
+        if (heading) heading.textContent = label;
+        metaNode.textContent = korean ? `${label} 태그가 붙은 글 · ${matches.length}편` : `Posts tagged ${label} · ${matches.length}`;
+        emptyNode.hidden = matches.length > 0;
+      } else if (query) {
+        renderSearchResults(getSearchMatches(posts, query), rawQuery);
+      } else if (mode === "search-page") {
+        renderSearchPageDefault();
+      } else {
+        restoreDefaultList();
       }
-
-      if (!query) {
-        if (mode === "search-page") {
-          renderSearchPageDefault();
-        } else {
-          restoreDefaultList();
-        }
-        return;
-      }
-
-      const matches = getSearchMatches(posts, query);
-      renderSearchResults(matches, rawQuery);
     };
 
-    const initialQuery = input.value;
-    const tag = mode === "search-page" && !initialQuery ? params.get("tag")?.trim() : "";
-    if (tag) {
-      const tagKey = (value) => value.trim().normalize("NFC").toLowerCase();
-      const selectedKey = tagKey(tag);
-      const matches = posts.filter((post) => post.tags?.some((value) => tagKey(value) === selectedKey)).sort((a, b) => b.dateValue - a.dateValue);
-      renderPosts(resultsContainer, matches);
-      const label = tag.startsWith("#") ? tag : `#${tag}`;
-      if (heading) heading.textContent = label;
-      metaNode.textContent = korean ? `${label} 태그가 붙은 글 · ${matches.length}편` : `Posts tagged ${label} · ${matches.length}`;
-      emptyNode.hidden = matches.length > 0;
-    } else {
-      runSearch(initialQuery, initialQuery !== urlQuery);
-    }
+    // Preserve the starting page or shared search without adding a history entry per keystroke.
+    let editing = false;
+    const search = () => {
+      updateUrl(input.value.trim(), !editing);
+      editing = true;
+      render();
+    };
+    const restore = () => {
+      editing = false;
+      input.value = queryFromUrl();
+      render();
+    };
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      runSearch(input.value, true);
+      search();
+      editing = false;
     });
-
-    input.addEventListener("input", () => {
-      runSearch(input.value, true);
-    });
+    input.addEventListener("input", search);
+    window.addEventListener("popstate", restore);
+    window.addEventListener("hashchange", restore);
+    if (input.value !== urlQuery) search();
+    posts = await loading;
+    render();
   }
 
   function bootBlogSearch() {
