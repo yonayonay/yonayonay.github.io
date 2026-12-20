@@ -33,8 +33,8 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>("a.youtube-previ
     url.searchParams.delete("start");
     const restart = document.createElement("button");
     restart.type = "button";
-    const beginning = korean ? "처음부터 보기" : "From beginning";
-    const timestamp = korean ? "지정 시점부터" : `From ${time}`;
+    const beginning = korean ? "처음부터" : "From start";
+    const timestamp = korean ? "지정 시점" : `From ${time}`;
     restart.textContent = beginning;
     restart.addEventListener("click", () => {
       const fromStart = frame.src === video.src;

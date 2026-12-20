@@ -71,11 +71,13 @@ test.describe("mobile privacy", () => {
     expect(rect.height).toBeGreaterThanOrEqual(200);
     const beginning = playerUrl.split("?")[0];
     const loaded = page.waitForRequest(beginning);
-    await page.getByRole("button", { name: "처음부터 보기" }).tap();
+    const restart = page.getByRole("button", { name: "처음부터" });
+    expect((await restart.boundingBox()).y).toBeCloseTo((await direct.boundingBox()).y);
+    await restart.tap();
     await loaded;
     await expect(frame).toHaveAttribute("src", beginning);
     await expect(direct).toHaveAttribute("href", "https://youtu.be/2MHIcabnjrA?t=5171");
-    const restore = page.getByRole("button", { name: "지정 시점부터" });
+    const restore = page.getByRole("button", { name: "지정 시점" });
     expect((await restore.boundingBox()).y).toBeCloseTo((await direct.boundingBox()).y);
     await restore.tap();
     await expect(frame).toHaveAttribute("src", playerUrl);
