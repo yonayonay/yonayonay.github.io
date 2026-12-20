@@ -7,6 +7,7 @@ lang: ko
 last_updated: 2026-11-13
 tags:
   - 기록
+thumbnail: /assets/img/posts/covers/dandelion-piano.jpg
 title: 낙관적 비관주의는 언제나 승리한다.
 translation_key: optimistic-pessimism
 ---

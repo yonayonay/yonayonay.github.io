@@ -7,6 +7,7 @@ lang: en
 last_updated: 2026-12-03
 tags:
   - 생각
+thumbnail: /assets/img/posts/covers/pen-and-ink.jpg
 title: Sell me this pen.
 translation_key: sell-me-this-pen
 ---

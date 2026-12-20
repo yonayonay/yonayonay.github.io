@@ -9,6 +9,7 @@ naver_date: 2026-10-09
 naver_url: https://blog.naver.com/martin-lee/224435902708
 tags:
   - 일상·생각
+thumbnail: /assets/img/posts/covers/stage-guitar.jpg
 title: 나 왜 이 순간이 영원할 것 같지?
 translation_key: 2026-10-09-will-this-moment-last
 ---

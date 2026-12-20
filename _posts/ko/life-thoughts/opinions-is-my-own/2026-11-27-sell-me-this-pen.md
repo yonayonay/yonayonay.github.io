@@ -7,6 +7,7 @@ lang: ko
 last_updated: 2026-12-03
 tags:
   - 생각
+thumbnail: /assets/img/posts/covers/pen-and-ink.jpg
 title: 이 펜을 나에게 팔아보세요
 translation_key: sell-me-this-pen
 ---

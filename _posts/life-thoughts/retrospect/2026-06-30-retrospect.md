@@ -1,6 +1,7 @@
 ---
 lang: ko
 layout: post
+thumbnail: /assets/img/posts/covers/midyear-journal.jpg
 title: "2026년 상반기 회고"
 date: 2026-06-30
 slug: 2026-half-retrospect

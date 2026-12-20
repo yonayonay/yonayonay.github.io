@@ -410,7 +410,10 @@ test("YouTube loads in public articles, the editor and preview while list cards 
   await page.goto("/ko/blog/");
   await page.getByRole("searchbox").fill("낙관적 비관주의");
   const videoCard = page.locator('#blog-inline-search-results .post-card-media[href*="optimistic-pessimism"] .post-card-preview--1 img').first();
-  await expect(videoCard).toHaveAttribute("src", "http://127.0.0.1:4321/assets/img/video-poster.svg");
+  await expect(videoCard).toHaveAttribute("src", new URL("/assets/img/posts/covers/dandelion-piano.jpg", page.url()).href);
+  await videoCard.scrollIntoViewIfNeeded();
+  await expect.poll(() => videoCard.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator("iframe.youtube-player")).toHaveCount(0);
   await page.goto("/admin/");
   await page.getByRole("link", { name: "GitHub로 로그인" }).click();
   await page.locator("#new-post").click();

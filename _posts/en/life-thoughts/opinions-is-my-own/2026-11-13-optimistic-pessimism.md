@@ -7,6 +7,7 @@ lang: en
 last_updated: 2026-11-13
 tags:
   - notes
+thumbnail: /assets/img/posts/covers/dandelion-piano.jpg
 title: Optimistic Pessimism Always Wins
 translation_key: optimistic-pessimism
 ---
