@@ -1277,11 +1277,30 @@ main {
   min-height: 200px;
 }
 
-.youtube-media .youtube-preview {
+.youtube-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.youtube-actions button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.youtube-actions .youtube-preview {
   display: inline-flex;
   align-items: center;
+  margin-inline-start: auto;
   min-height: 44px;
-  font-size: 0.85rem;
 }
 
 .youtube-player:not([width]) {

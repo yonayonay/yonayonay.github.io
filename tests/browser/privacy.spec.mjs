@@ -56,7 +56,8 @@ test.describe("mobile privacy", () => {
   test("the privacy-enhanced player loads without a tap or autoplay and preserves the timestamp and width", async ({ page }) => {
     const requests = await fixture(page);
     await page.goto(origin + videoPath);
-    await expect(page.locator(".youtube-preview")).toHaveAttribute("href", "https://youtu.be/2MHIcabnjrA?t=5171");
+    const direct = page.getByRole("link", { name: "YouTube에서 1:26:11부터 보기" });
+    await expect(direct).toHaveAttribute("href", "https://youtu.be/2MHIcabnjrA?t=5171");
     const frame = page.locator("iframe.youtube-player");
     await frame.scrollIntoViewIfNeeded();
     await expect(frame.contentFrame().getByText("Video")).toBeVisible();
@@ -68,7 +69,20 @@ test.describe("mobile privacy", () => {
     expect(rect.width).toBeLessThanOrEqual(320);
     expect(rect.width).toBeGreaterThanOrEqual(200);
     expect(rect.height).toBeGreaterThanOrEqual(200);
+    const beginning = playerUrl.split("?")[0];
+    const loaded = page.waitForRequest(beginning);
+    await page.getByRole("button", { name: "처음부터 보기" }).tap();
+    await loaded;
+    await expect(frame).toHaveAttribute("src", beginning);
+    await expect(direct).toHaveAttribute("href", "https://youtu.be/2MHIcabnjrA?t=5171");
+    const restore = page.getByRole("button", { name: "지정 시점부터" });
+    expect((await restore.boundingBox()).y).toBeCloseTo((await direct.boundingBox()).y);
+    await restore.tap();
+    await expect(frame).toHaveAttribute("src", playerUrl);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await page.goto(origin + "/blog/category/life-thoughts/opinions-is-my-own/sell-me-this-pen/");
+    await expect(page.locator(".youtube-actions button")).toHaveCount(0);
+    await expect(page.locator(".youtube-preview")).toHaveText("Open on YouTube ↗");
     await expect(frame).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/nCfntaYBeqs");
     await expect(frame).toHaveAttribute("width", "800");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
