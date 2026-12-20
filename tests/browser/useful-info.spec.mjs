@@ -58,6 +58,8 @@ for (const [width, prefix] of [
     expect(weather.searchParams.get("latitude")).toBe(String(usefulInfo.latitude));
     expect(weather.searchParams.get("forecast_days")).toBe("3");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // Catch grids that spill into the page margin even when the viewport does not scroll.
+    expect(await page.locator("[data-useful-info] .live").evaluate((grid) => grid.scrollWidth <= grid.clientWidth)).toBe(true);
     expect(await page.locator(".resource-tabs a").evaluateAll((links) => new Set(links.map((link) => link.offsetTop)).size)).toBe(1);
   });
 }
