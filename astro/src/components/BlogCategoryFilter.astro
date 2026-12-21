@@ -22,7 +22,7 @@ const children = activeParent?.children.filter((child) => child.count > 0) ?? []
   <div class="blog-category-bar">
     <nav class="blog-category-tabs" aria-label={localeText(locale, "Main categories", "주요 카테고리")}>
       <a href={l("/blog/")} class={isAllActive ? "active" : undefined} aria-current={isAllActive ? "page" : undefined}>
-        <span data-i18n-key="blog_all">{t(locale, "blog_all")}</span> <span class="category-count">{totalCount}</span>
+        <span>{t(locale, "blog_all")}</span> <span class="category-count">{totalCount}</span>
       </a>
       {categoryTree.map((parent) =>
         parent.count > 0 ? (

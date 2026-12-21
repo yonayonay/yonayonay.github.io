@@ -66,15 +66,13 @@ function getPageHref(page: number): string {
       <ul class="pagination-list">
         {currentPage > 1 ? (
           <li>
-            <a class="pagination-link" href={getPageHref(currentPage - 1)} data-i18n-key="pagination_prev">
+            <a class="pagination-link" href={getPageHref(currentPage - 1)}>
               {t(locale, "pagination_prev")}
             </a>
           </li>
         ) : (
           <li>
-            <span class="pagination-link pagination-link--disabled" data-i18n-key="pagination_prev">
-              {t(locale, "pagination_prev")}
-            </span>
+            <span class="pagination-link pagination-link--disabled">{t(locale, "pagination_prev")}</span>
           </li>
         )}
 
@@ -88,15 +86,13 @@ function getPageHref(page: number): string {
 
         {currentPage < totalPages ? (
           <li>
-            <a class="pagination-link" href={getPageHref(currentPage + 1)} data-i18n-key="pagination_next">
+            <a class="pagination-link" href={getPageHref(currentPage + 1)}>
               {t(locale, "pagination_next")}
             </a>
           </li>
         ) : (
           <li>
-            <span class="pagination-link pagination-link--disabled" data-i18n-key="pagination_next">
-              {t(locale, "pagination_next")}
-            </span>
+            <span class="pagination-link pagination-link--disabled">{t(locale, "pagination_next")}</span>
           </li>
         )}
       </ul>

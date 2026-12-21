@@ -27,12 +27,12 @@ const searchConfigJson = toSafeJson([
 <Layout title="blog search" description={localeText(locale, siteConfig.blogDescription, siteConfig.blogDescriptionKo)} currentPath={l("/blog/")}>
   <section class="blog-header">
     <BlogHeading locale={locale} id="blog-search-heading" />
-    <p data-i18n-key="search_all_posts">{t(locale, "search_all_posts")}</p>
+    <p>{t(locale, "search_all_posts")}</p>
 
     <BlogSearchForm locale={locale} variant="page" />
 
     <div class="blog-category-filter">
-      <a href={l("/blog/")} class="active" data-i18n-key="search_back">
+      <a href={l("/blog/")} class="active">
         {t(locale, "search_back")}
       </a>
     </div>

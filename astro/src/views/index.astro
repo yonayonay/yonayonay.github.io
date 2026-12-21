@@ -44,7 +44,7 @@ const profileImage = normalizeAssetPath(profile?.image);
   <section class="home-latest-section" aria-labelledby="latest-posts-title">
     <div class="home-latest-heading">
       <h2 class="section-title" id="latest-posts-title">
-        <span data-i18n-key="blog_recent">{t(locale, "blog_recent")}</span> <span class="feed-count">{latestPosts.length}</span>
+        <span>{t(locale, "blog_recent")}</span> <span class="feed-count">{latestPosts.length}</span>
       </h2>
       <BlogSearchForm locale={locale} variant="home" />
     </div>
@@ -55,8 +55,7 @@ const profileImage = normalizeAssetPath(profile?.image);
       ))}
     </ul>
     <a class="feed-more" href={l("/blog/")}>
-      <span data-i18n-key="blog_all">{t(locale, "blog_all")}</span>{" "}
-      {localeText(locale, `View all ${allPosts.length} posts`, `${allPosts.length}개 보기`)} &rarr;
+      <span>{t(locale, "blog_all")}</span> {localeText(locale, `View all ${allPosts.length} posts`, `${allPosts.length}개 보기`)} &rarr;
     </a>
   </section>
   <div class="home-intro">

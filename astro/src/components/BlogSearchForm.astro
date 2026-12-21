@@ -25,10 +25,9 @@ const prefix = variant === "inline" ? "blog-inline-search" : variant === "page" 
     type="search"
     placeholder={t(locale, "search_placeholder")}
     aria-label={t(locale, "search_placeholder")}
-    data-i18n-placeholder="search_placeholder"
     autocomplete="off"
   />
-  <button class="blog-search-button" type="submit" data-i18n-key="search_button">
+  <button class="blog-search-button" type="submit">
     {t(locale, "search_button")}
   </button>
 </form>

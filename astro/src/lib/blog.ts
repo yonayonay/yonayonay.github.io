@@ -41,12 +41,6 @@ export interface BlogSummary {
   slug: string;
 }
 
-export interface BlogCategory {
-  name: string;
-  slug: string;
-  count: number;
-}
-
 export interface BlogCategoryTreeChild {
   name: string;
   slug: string;
@@ -542,14 +536,6 @@ export function listBlogCategoryTree(
       const bOrder = PARENT_CATEGORY_ORDER.get(b.slug) ?? Number.MAX_SAFE_INTEGER;
       return aOrder === bOrder ? a.name.localeCompare(b.name) : aOrder - bOrder;
     });
-}
-
-export function listBlogCategories(posts: CollectionEntry<"blog">[]): BlogCategory[] {
-  return listBlogCategoryTree(posts).map((category) => ({
-    name: category.name,
-    slug: category.slug,
-    count: category.count,
-  }));
 }
 
 export function isDraftPost(post: CollectionEntry<"blog">): boolean {
