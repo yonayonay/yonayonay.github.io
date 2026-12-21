@@ -120,6 +120,16 @@ function isActive(href: string, path: string): boolean {
             return;
           }
         }
+        // Handle an early footer click even while the page modules are still loading.
+        document.addEventListener("click", (event) => {
+          const link = event.target.closest?.("a.language-option[hreflang]");
+          if (!link || event.defaultPrevented) return;
+          try {
+            localStorage.setItem("home-language", link.hreflang);
+          } catch {
+            // The language links still work without storage.
+          }
+        });
         const dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
         if (location.hostname !== siteHost || navigator.globalPrivacyControl || ["1", "yes"].includes(String(dnt))) return;
         const tracker = document.createElement("script");
@@ -382,16 +392,6 @@ function isActive(href: string, path: string): boolean {
     </script>
     <script>
       import "../scripts/youtube";
-
-      for (const link of document.querySelectorAll<HTMLAnchorElement>(".language-option[hreflang]")) {
-        link.addEventListener("click", () => {
-          try {
-            localStorage.setItem("home-language", link.hreflang);
-          } catch {
-            // The language links still work without storage.
-          }
-        });
-      }
     </script>
   </body>
 </html>

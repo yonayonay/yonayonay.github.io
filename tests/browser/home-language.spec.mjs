@@ -44,6 +44,14 @@ test.describe("Korean browser", () => {
 
 test.describe("Other browser languages", () => {
   test.use({ locale: "fr-CA" });
+  test("remember an early choice without waiting for JavaScript modules", async ({ page }) => {
+    await page.route("**/_astro/*.js", (route) => route.abort());
+    await page.goto("/");
+    await page.locator(".language-option", { hasText: "KR" }).click();
+    await expect(page).toHaveURL("/ko/");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("home-language"))).toBe("ko");
+  });
+
   test("default to EN and remember a manual KR choice only on the root", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
