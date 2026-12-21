@@ -14,6 +14,16 @@
             return;
           }
         }
+        // Handle an early footer click even while the page modules are still loading.
+        document.addEventListener("click", (event) => {
+          const link = event.target.closest?.("a.language-option[hreflang]");
+          if (!link || event.defaultPrevented) return;
+          try {
+            localStorage.setItem("home-language", link.hreflang);
+          } catch {
+            // The language links still work without storage.
+          }
+        });
         const dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
         if (location.hostname !== siteHost || navigator.globalPrivacyControl || ["1", "yes"].includes(String(dnt))) return;
         const tracker = document.createElement("script");
@@ -148,4 +158,4 @@
           }
         });
       })();
-    </script><script type="module" src="/_astro/Layout.astro_astro_type_script_index_0_lang.Df8Qnhik.js"></script></body></html>
+    </script><script type="module" src="/_astro/Layout.astro_astro_type_script_index_0_lang.DmT9hXsk.js"></script></body></html>
