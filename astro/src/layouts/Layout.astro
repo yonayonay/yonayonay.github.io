@@ -107,6 +107,19 @@ function isActive(href: string, path: string): boolean {
     {siteConfig.xHandle && <meta name="twitter:creator" content={`@${siteConfig.xHandle}`} />}
     <script is:inline define:vars={{ siteHost: Astro.site?.hostname }}>
       (() => {
+        // Choose a language only on entry to the root. Internal links and shared pages keep their language.
+        if (location.pathname === "/" && !document.referrer.startsWith(location.origin + "/")) {
+          let preferred;
+          try {
+            preferred = localStorage.getItem("home-language");
+          } catch {
+            // Browser storage can be disabled.
+          }
+          if (preferred === "ko" || (preferred !== "en" && /^ko(-|$)/i.test(navigator.language))) {
+            location.replace("/ko/" + location.search + location.hash);
+            return;
+          }
+        }
         const dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
         if (location.hostname !== siteHost || navigator.globalPrivacyControl || ["1", "yes"].includes(String(dnt))) return;
         const tracker = document.createElement("script");
@@ -253,6 +266,7 @@ function isActive(href: string, path: string): boolean {
                   <a
                     class:list={["language-option", { "is-active": locale === "en" }]}
                     href={languageLinks[0].href}
+                    hreflang="en"
                     aria-current={locale === "en" ? "page" : undefined}
                     title={languageLinks[0].translated ? "English" : "English version not published; opens English index"}
                   >
@@ -262,6 +276,7 @@ function isActive(href: string, path: string): boolean {
                   <a
                     class:list={["language-option", { "is-active": locale === "ko" }]}
                     href={languageLinks[1].href}
+                    hreflang="ko"
                     aria-current={locale === "ko" ? "page" : undefined}
                     title={languageLinks[1].translated ? "한국어" : "한국어 번역이 없어 목록으로 이동합니다"}
                   >
@@ -367,6 +382,16 @@ function isActive(href: string, path: string): boolean {
     </script>
     <script>
       import "../scripts/youtube";
+
+      for (const link of document.querySelectorAll<HTMLAnchorElement>(".language-option[hreflang]")) {
+        link.addEventListener("click", () => {
+          try {
+            localStorage.setItem("home-language", link.hreflang);
+          } catch {
+            // The language links still work without storage.
+          }
+        });
+      }
     </script>
   </body>
 </html>

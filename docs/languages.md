@@ -1,7 +1,9 @@
 # Site languages
 
 English uses the existing root URLs (`/`, `/about/`, `/blog/`, `/books/`, `/projects/`, `/resources/`). Korean uses `/ko/`, `/ko/about/`, `/ko/blog/`, `/ko/books/`, `/ko/projects/`, and `/ko/resources/`.
-The URL determines the page language; browser language and old local storage preferences do not override it.
+On entry to `/`, a Korean browser language opens `/ko/`. Other browser languages default to English. Choosing EN or KR in the footer saves
+`home-language` locally and takes precedence on future visits to `/`. Internal navigation and explicit URLs such as `/blog/` and `/ko/` keep their language.
+The site does not request a location or query an IP lookup service.
 
 Category settings store an English name (`name`) and an optional Korean name (`name_ko`) for each parent and child category.
 The administrator has separate **영어 이름** and **한국어 이름** inputs. Public navigation, filters, category pages, breadcrumbs, search and RSS use the content language.
