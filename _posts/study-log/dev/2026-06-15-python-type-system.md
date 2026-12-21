@@ -19,7 +19,7 @@ draft: true
 
 ```python
 x = 10
-name = "0xnefertt"
+name = "Yona"
 items = [1, 2, 3]
 
 print(type(x))  # <class 'int'>
@@ -29,7 +29,7 @@ print(type(items))  # <class 'list'>
 
 x는 int 타입의 객체, name은 str 타입의 객체
 
-name 안에 들어있는 "0xnefertt"는 문자열 데이터, `name.upper()`는 문자열 객체가 가진 기능이다.
+name 안에 들어있는 "Yona"는 문자열 데이터, `name.upper()`는 문자열 객체가 가진 기능이다.
 
 객체 = 데이터와 기능을 함께 가진 것
 타입 = 어떤 값/객체가 무엇인지 나타내는 더 넓은 개념

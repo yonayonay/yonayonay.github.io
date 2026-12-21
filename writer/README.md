@@ -6,9 +6,8 @@ serves a compatible standalone editor for older links.
 
 ## Provisioned resources
 
-- Cloudflare account: `0xnefertt` (`c21794f0c62dc68f2ed8cc370f9fbf98`).
+- Cloudflare account: see `account_id` in [wrangler.jsonc](wrangler.jsonc).
 - Worker: `nefertt-writer`.
-- URL: <https://nefertt-writer.0xnefertt-writer.workers.dev>.
 - D1 database: `nefertt-writer` (`7106355a-00d4-492d-8b33-c5a7c919ab83`).
 - GitHub repository and publication branch: `yonayonay/yonayonay.github.io`, `main`.
 - Allowed GitHub user ID: `170924802`. Authorization uses this immutable ID rather than the account name.
@@ -51,19 +50,21 @@ Tests use the real Workers runtime and D1 SQLite implementation with simulated G
 
 ## Deploying updates
 
-Use the `0xnefertt` Wrangler auth profile activated for this directory. If it needs re-authentication:
+Run `npx wrangler auth list` from `writer/` to check the active profile against the account in `wrangler.jsonc`.
+If needed, re-authenticate with `npx wrangler auth create <profile>` and select it with `npx wrangler auth activate <profile>`,
+using the existing local profile name in both commands.
+
+To deploy manually from the repository root, run the following commands.
 
 ```sh
 cd writer
-npx wrangler auth create 0xnefertt
-npx wrangler auth activate 0xnefertt
 npm run db:remote
 npm run deploy
 ```
 
-The public site renders the complete editor at `/admin/`. `PUBLIC_WRITER_URL` configures its backend API origin and defaults to the Worker address
-above. To override it, set the repository Actions variable; `.github/workflows/deploy.yml` passes it to Astro. The Worker allows API requests only from
-its own origin and the origin configured in `SITE_URL`.
+The editor at `/admin/` uses the default Worker URL in [admin.astro](../astro/src/pages/admin.astro).
+To override it, set the repository Actions variable `PUBLIC_WRITER_URL`. The deployment workflow passes it to Astro.
+The Worker allows API requests only from its own origin and the origin configured in `SITE_URL`.
 Never put the GitHub Client Secret or the session secret in a `PUBLIC_` variable.
 
 ## Saving and publication

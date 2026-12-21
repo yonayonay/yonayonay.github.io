@@ -64,7 +64,7 @@ Astro 7.3.8과 관련 전이 의존성 업데이트 후 2026-10-11 조회 기준
 Worker 배포 실패 시 공개 사이트 배포도 중단합니다. 글이나 운영 설정만 바뀐 경우 Worker 재배포는 생략합니다.
 자동 배포에는 해당 Cloudflare 계정의 Worker 배포 및 D1 접근 권한을 가진 `CLOUDFLARE_API_TOKEN` 저장소 secret이 필요합니다.
 2026-10-11 `nefertt-writer-github-actions` 토큰을 `CLOUDFLARE_API_TOKEN` 저장소 secret으로 등록했습니다.
-대상은 `0xnefertt` 계정이며 Workers Scripts Edit와 D1 Edit만 포함합니다. 다른 계정과 계정 설정 권한은 포함하지 않습니다.
+대상은 [Writer 설정](../writer/wrangler.jsonc)의 `account_id`로 지정된 Cloudflare 계정이며 Workers Scripts Edit와 D1 Edit만 포함합니다. 다른 계정과 계정 설정 권한은 포함하지 않습니다.
 토큰은 채팅이나 저장소 파일에 넣지 말고 GitHub Actions secret으로 관리하세요.
 수동 실행에서 Worker 배포를 생략하려면 동일 버전의 API를 이미 별도로 배포한 경우에만 `deploy_writer`를 끄세요.
 이번 기능은 기존 D1 스키마를 사용하므로 새 마이그레이션은 필요하지 않습니다.

@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { parse } from "parse5";
 import { build } from "../../writer/node_modules/esbuild/lib/main.js";
 import { Miniflare, convertV4MiniflareOptions } from "../../writer/node_modules/miniflare/dist/src/index.js";
 
@@ -174,6 +175,17 @@ const mime = {
   ".jpg": "image/jpeg",
   ".xml": "application/xml",
 };
+// Route both the editor and its CSP to the local API, even when the build overrides PUBLIC_WRITER_URL.
+const admin = await readFile("astro/dist/admin/index.html", "utf8");
+const html = parse(admin).childNodes.find((node) => node.tagName === "html");
+const headElement = html?.childNodes.find((node) => node.tagName === "head");
+const writerMeta = headElement?.childNodes.find(
+  (node) => node.tagName === "meta" && node.attrs.some(({ name, value }) => name === "name" && value === "writer-api")
+);
+const backend = writerMeta?.attrs.find(({ name }) => name === "content")?.value;
+if (!backend) throw new Error("Missing Writer API origin in the built admin page");
+const localAdmin = Buffer.from(admin.replaceAll(backend, apiOrigin));
+
 const site = createServer(async (req, res) => {
   try {
     let pathname = decodeURIComponent(new URL(req.url, siteOrigin).pathname);
@@ -183,9 +195,7 @@ const site = createServer(async (req, res) => {
       res.writeHead(403).end();
       return;
     }
-    let body = await readFile(file);
-    if (pathname === "/admin/index.html")
-      body = Buffer.from(body.toString().replaceAll("https://nefertt-writer.0xnefertt-writer.workers.dev", apiOrigin));
+    const body = pathname === "/admin/index.html" ? localAdmin : await readFile(file);
     res.writeHead(200, { "Content-Type": mime[path.extname(file)] ?? "application/octet-stream" }).end(body);
   } catch {
     res.writeHead(404).end("Not found");
