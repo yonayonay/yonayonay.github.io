@@ -1,6 +1,19 @@
 <!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="referrer" content="strict-origin"><meta name="viewport" content="width=device-width, initial-scale=1"><title>소개 | Yona&#39;s thoughts</title><meta name="description" content="일상과 생각을 소소하게 기록하고 있습니다.  모든 글은 자유롭게 퍼가셔도 됩니다.  방문해주셔서 감사합니다. 오늘도 행복한 하루 되세요."><link rel="canonical" href="https://yonayonay.github.io/ko/about/"><link rel="alternate" hreflang="en" href="https://yonayonay.github.io/about/"><link rel="alternate" hreflang="ko" href="https://yonayonay.github.io/ko/about/"><meta property="og:locale" content="ko_KR"><link rel="alternate" type="application/rss+xml" title="Yona's thoughts RSS Feed" href="/ko/rss.xml"><meta property="og:site_name" content="Yona's thoughts"><meta property="og:type" content="website"><meta property="og:title" content="소개 | Yona's thoughts"><meta property="og:description" content="일상과 생각을 소소하게 기록하고 있습니다.  모든 글은 자유롭게 퍼가셔도 됩니다.  방문해주셔서 감사합니다. 오늘도 행복한 하루 되세요."><meta property="og:url" content="https://yonayonay.github.io/ko/about/"><meta property="og:image" content="https://yonayonay.github.io/assets/img/yona.jpg"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="소개 | Yona's thoughts"><meta name="twitter:description" content="일상과 생각을 소소하게 기록하고 있습니다.  모든 글은 자유롭게 퍼가셔도 됩니다.  방문해주셔서 감사합니다. 오늘도 행복한 하루 되세요."><meta name="twitter:image" content="https://yonayonay.github.io/assets/img/yona.jpg"><script>(function(){const siteHost = "yonayonay.github.io";
 
       (() => {
+        // Choose a language only on entry to the root. Internal links and shared pages keep their language.
+        if (location.pathname === "/" && !document.referrer.startsWith(location.origin + "/")) {
+          let preferred;
+          try {
+            preferred = localStorage.getItem("home-language");
+          } catch {
+            // Browser storage can be disabled.
+          }
+          if (preferred === "ko" || (preferred !== "en" && /^ko(-|$)/i.test(navigator.language))) {
+            location.replace("/ko/" + location.search + location.hash);
+            return;
+          }
+        }
         const dnt = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
         if (location.hostname !== siteHost || navigator.globalPrivacyControl || ["1", "yes"].includes(String(dnt))) return;
         const tracker = document.createElement("script");
@@ -27,7 +40,7 @@
 <p>방문해주셔서 감사합니다. 오늘도 행복한 하루 되세요.</p>
 <p>탓말긍생</p>
 <p>돈낼가주</p>
-<p>타산지석</p></div></div></article></main><footer class="site-footer"><div class="container footer-inner"><p>© 2026 Yona&#39;s thoughts</p><div class="footer-links"><nav aria-label="사이트 링크"><ul class="footer-site-links"><li class="footer-link-group footer-group-site"><a href="/ko/privacy/">Privacy</a><a href="/sitemap.xml" type="application/xml">Sitemap</a><a href="/ko/rss.xml" type="application/rss+xml">RSS</a></li><li class="footer-link-group footer-group-social"><span class="footer-divider" aria-hidden="true">|</span><a href="mailto:i_am_yona22@tuta.com">Email</a><a href="https://github.com/yonayonay">GitHub</a></li><li class="footer-link-group footer-group-resources"><span class="footer-divider" aria-hidden="true">|</span><a href="/ko/resources/">Resources</a><a href="/admin/">Login</a></li><li class="footer-link-group footer-group-language"><span class="footer-divider" aria-hidden="true">|</span><div class="language-switch" role="group" aria-label="Language selector"><a class="language-option" href="/about/" title="English">EN</a><span aria-hidden="true">|</span><a class="language-option is-active" href="/ko/about/" aria-current="page" title="한국어">KR</a></div></li></ul></nav></div></div></footer><script>
+<p>타산지석</p></div></div></article></main><footer class="site-footer"><div class="container footer-inner"><p>© 2026 Yona&#39;s thoughts</p><div class="footer-links"><nav aria-label="사이트 링크"><ul class="footer-site-links"><li class="footer-link-group footer-group-site"><a href="/ko/privacy/">Privacy</a><a href="/sitemap.xml" type="application/xml">Sitemap</a><a href="/ko/rss.xml" type="application/rss+xml">RSS</a></li><li class="footer-link-group footer-group-social"><span class="footer-divider" aria-hidden="true">|</span><a href="mailto:i_am_yona22@tuta.com">Email</a><a href="https://github.com/yonayonay">GitHub</a></li><li class="footer-link-group footer-group-resources"><span class="footer-divider" aria-hidden="true">|</span><a href="/ko/resources/">Resources</a><a href="/admin/">Login</a></li><li class="footer-link-group footer-group-language"><span class="footer-divider" aria-hidden="true">|</span><div class="language-switch" role="group" aria-label="Language selector"><a class="language-option" href="/about/" hreflang="en" title="English">EN</a><span aria-hidden="true">|</span><a class="language-option is-active" href="/ko/about/" hreflang="ko" aria-current="page" title="한국어">KR</a></div></li></ul></nav></div></div></footer><script>
       (() => {
         const STORAGE_KEY = "site-theme";
         const themeToggle = document.querySelector("[data-theme-toggle]");
@@ -115,4 +128,4 @@
           }
         });
       })();
-    </script><script type="module" src="/_astro/Layout.astro_astro_type_script_index_0_lang.DmT9hXsk.js"></script></body></html>
+    </script><script type="module" src="/_astro/Layout.astro_astro_type_script_index_0_lang.Df8Qnhik.js"></script></body></html>
