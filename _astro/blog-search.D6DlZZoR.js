@@ -83,7 +83,6 @@
     item.className = previewImages.length > 0 ? "post-item post-item--with-media" : "post-item";
 
     if (previewImages.length > 0) {
-      const visibleImages = previewImages;
       const mediaLink = document.createElement("a");
       mediaLink.className = "post-card-media";
       mediaLink.href = postUrl;
@@ -94,11 +93,11 @@
       }
 
       const preview = document.createElement("span");
-      preview.className = `post-card-preview post-card-preview--${visibleImages.length}`;
+      preview.className = `post-card-preview post-card-preview--${previewImages.length}`;
       preview.setAttribute("aria-hidden", "true");
       if (post.hasVideo) preview.dataset.video = "true";
 
-      for (const image of visibleImages) {
+      for (const image of previewImages) {
         const previewImage = document.createElement("img");
         previewImage.src = image;
         previewImage.alt = "";

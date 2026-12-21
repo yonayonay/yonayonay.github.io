@@ -276,42 +276,6 @@ main {
   }
 }
 
-.home-content .home-intro > .favorite-rail,
-.home-content .home-intro > .home-right-rail {
-  position: static;
-  width: 100%;
-  max-height: none;
-  margin: 0;
-  box-shadow: none;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.home-content .home-intro > .favorite-rail {
-  order: 1;
-}
-
-.home-content .home-intro > .home-right-rail {
-  order: 2;
-  display: block;
-}
-
-.home-content .favorite-summary {
-  pointer-events: auto;
-  cursor: pointer;
-  min-height: 44px;
-}
-
-.home-content .favorite-summary::after {
-  display: block;
-}
-
-.home-content .favorite-disclosure:not([open]) > .favorite-list {
-  display: none;
-}
-
-.favorite-title,
 .post-related h2 {
   font-family: inherit;
   text-transform: none;
