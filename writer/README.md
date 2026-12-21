@@ -1,4 +1,4 @@
-# Personal writing space
+# Yona's Writer
 
 The writing interface lives at the blog's `/admin/` URL, with `/edit/` as an alias. Astro builds the shared editor into the GitHub Pages site.
 Cloudflare Workers handles GitHub login, private D1 storage, and repository publication. A separate authoring website is not needed. The Worker still
@@ -12,15 +12,19 @@ serves a compatible standalone editor for older links.
 - D1 database: `nefertt-writer` (`7106355a-00d4-492d-8b33-c5a7c919ab83`).
 - GitHub repository and publication branch: `yonayonay/yonayonay.github.io`, `main`.
 - Allowed GitHub user ID: `170924802`. Authorization uses this immutable ID rather than the account name.
-- GitHub OAuth App: `0xnefertt Writer`, managed at <https://github.com/settings/applications/3918864>.
+- [Manage the GitHub OAuth app](https://github.com/settings/applications/3918864).
 
 ## GitHub login setup
 
+To rename the app shown during sign-in, edit **Application name** in the existing GitHub OAuth app. Keep the client ID, secret and callback URL unchanged.
+
+### New installations
+
 1. Deploy the Worker to get its HTTPS address.
 2. Register a GitHub OAuth App at <https://github.com/settings/applications/new>:
-   - Application name: `0xnefertt Writer`.
-   - Homepage URL: the Worker HTTPS address.
-   - Authorization callback URL: `<worker-address>/auth/callback`.
+   - Set **Application name** to `Yona's Writer`.
+   - Set **Homepage URL** to the Worker HTTPS address.
+   - Set **Authorization callback URL** to `<worker-address>/auth/callback`.
 3. Set the app's Client ID in `vars.GITHUB_CLIENT_ID` in `wrangler.jsonc`.
 4. Store the Client Secret using `wrangler secret put GITHUB_CLIENT_SECRET` from this directory. Do not put it in source, chat, or public environment variables.
 5. Generate a random secret of at least 32 characters and store it with `wrangler secret put SESSION_SECRET`.
@@ -30,7 +34,9 @@ The app requests the GitHub `public_repo` scope so the owner can publish to this
 
 ## Development and verification
 
-From the repository root:
+The npm packages are `yonayonay-astro-site` in `astro/` and `yonayonay-writer` in `writer/`. The Worker and D1 database both keep the name `nefertt-writer`.
+
+Run these commands from the repository root.
 
 ```sh
 npm run writer:setup
