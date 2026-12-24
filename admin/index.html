@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' https: blob:; connect-src 'self' https://nefertt-writer.yonayonay.workers.dev; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'self'"><meta name="writer-api" content="https://nefertt-writer.yonayonay.workers.dev"><title>Admin · Yona&#39;s thoughts</title><link rel="stylesheet" href="/_astro/admin.Bf1M5Tkg.css"></head><body><header class="writer-header">
+<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' https: blob:; connect-src 'self' https://nefertt-writer.yonayonay.workers.dev; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'self'"><meta name="writer-api" content="https://nefertt-writer.yonayonay.workers.dev"><title>Admin · Yona&#39;s thoughts</title><link rel="stylesheet" href="/_astro/admin.Bty11DVv.css"></head><body><header class="writer-header">
   <a class="brand" href="https://yonayonay.github.io"><span id="admin-site-title">사이트 관리</span><span> / admin</span></a>
   <div class="header-actions"><span id="save-status" role="status">연결 중</span><button id="logout" hidden>로그아웃</button></div>
 </header>
@@ -125,6 +125,10 @@
             <span id="mobile-status"></span><button id="mobile-list">목록</button><button id="save">초안 저장</button
             ><button class="primary" id="publish">발행하기</button>
           </div>
+        </div>
+        <div id="schedule-status" class="admin-alert" hidden>
+          <span id="schedule-message" role="status"></span>
+          <button id="cancel-schedule" type="button">예약 취소</button>
         </div>
         <div id="notice" role="status" hidden></div>
         <div class="editor-basics">
@@ -563,11 +567,12 @@
         </section>
         <section class="post-settings" aria-label="발행 설정" id="extra-settings">
           <div class="settings-grid">
-            <label>번역 연결 주소<input id="translation-key" maxlength="200" placeholder="한·영 버전에 같은 값 사용" /></label>
+            <label id="translation-field">번역 연결 주소<input id="translation-key" maxlength="200" placeholder="한·영 버전에 같은 값 사용" /></label>
             <label><span id="tags-label">태그</span><input id="tags" placeholder="astro, 기록, 개발" /></label>
             <label id="blog-date-field"><span id="date-label">날짜</span><input id="date" type="date" /></label>
             <label
               ><span id="slug-label">글 주소</span><input id="slug" placeholder="my-first-post" pattern="[a-z0-9]+(-[a-z0-9]+)*" /><small
+                id="slug-help"
                 >제목에서 자동 생성</small
               ></label
             >
@@ -590,8 +595,18 @@
     <p id="publish-summary"></p>
     <p id="publish-url" dir="ltr"></p>
     <div id="publish-issues" role="alert"></div>
+    <div id="schedule-options" hidden>
+      <label class="schedule-toggle"><input type="checkbox" id="schedule-toggle" />예약 발행</label>
+      <div id="schedule-fields" hidden>
+        <label for="schedule-time">발행 시각 · <span id="schedule-zone"></span></label>
+        <input type="datetime-local" id="schedule-time" required disabled />
+        <p>글에 표시되는 날짜는 그대로 유지됩니다. 로그아웃해도 예약 시각부터 발행을 시작합니다.</p>
+      </div>
+    </div>
     <p>작성한 내용과 사용한 이미지가 공개됩니다.<br />사이트에 반영되기까지 잠시 걸릴 수 있습니다.</p>
-    <div class="dialog-actions"><button value="cancel">계속 작성</button><button class="primary" value="publish">발행하기</button></div>
+    <div class="dialog-actions">
+      <button value="cancel" formnovalidate>계속 작성</button><button class="primary" value="publish">발행하기</button>
+    </div>
   </form>
 </dialog>
 
@@ -634,4 +649,4 @@
     <div class="dialog-actions"><button id="insert-cancel" type="button">취소</button><button class="primary" type="submit">추가</button></div>
   </form>
 </dialog>
-<noscript>글쓰기를 사용하려면 JavaScript를 활성화해 주세요.</noscript><script type="module" src="/_astro/admin.astro_astro_type_script_index_0_lang.BYt__jLP.js"></script></body></html>
+<noscript>글쓰기를 사용하려면 JavaScript를 활성화해 주세요.</noscript><script type="module" src="/_astro/admin.astro_astro_type_script_index_0_lang.B114ksor.js"></script></body></html>
