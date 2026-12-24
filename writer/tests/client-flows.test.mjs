@@ -287,6 +287,31 @@ test("late published-list responses cannot replace another collection's library"
   assert.ok(ui.calls.some((call) => call.path === "/api/posts" && call.collection === "books"));
 });
 
+test("notice selection at capacity allows the other language of a pinned legacy article", async () => {
+  const publishedNotices = Array.from({ length: 5 }, (_, n) => ({
+    path: `_posts/en/2026-01-01-pin-${n}.md`,
+    slug: `pin-${n}`,
+    translationKey: `2026-01-01-pin-${n}`,
+    language: "en",
+    published: true,
+    pinned: true,
+  }));
+  const ui = await setup({ publishedNotices });
+  const messages = [];
+  window.alert = (message) => messages.push(message);
+  await ui.click("new-post");
+  ui.edit("content-language", "ko");
+  ui.edit("slug", "pin-0");
+  await ui.click("pinned");
+  assert.deepEqual(messages, []);
+  assert.equal(document.getElementById("pinned").checked, true);
+  await ui.click("pinned");
+  ui.edit("slug", "unrelated");
+  await ui.click("pinned");
+  assert.equal(messages.length, 1);
+  assert.equal(document.getElementById("pinned").checked, false);
+});
+
 test("notice selection alerts at capacity, then saves and clears the flag when a slot opens", async () => {
   const publishedNotices = Array.from({ length: 5 }, (_, n) => ({ path: `notice-${n}`, published: true, pinned: true }));
   const ui = await setup({ publishedNotices });

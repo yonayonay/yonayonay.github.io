@@ -276,6 +276,35 @@ test("only five published blog notices share slots across languages; existing pi
   assert.equal((await publish(draft)).status, 200);
 });
 
+test("linked pins use one slot, including legacy keys, until the last pinned version is removed", async () => {
+  const addNotice = (lang, slug, key) => {
+    const path = `_posts/${lang}/study-log/dev/2026-01-01-${slug}.md`;
+    const content = existing.replace("lang: ko", `lang: ${lang}\npinned: true`).replace("slug: existing", `slug: ${slug}`);
+    noticeSources.set(path, key ? content.replace("pinned: true", `pinned: true\ntranslation_key: ${key}`) : content);
+    return path;
+  };
+  const english = addNotice("en", "english-title", "shared");
+  const korean = addNotice("ko", "korean-title", "shared");
+  for (let n = 1; n <= 3; n++) addNotice("en", `notice-${n}`);
+  const publish = async (slug, key) => {
+    const draft = await create(document({ slug, metadata: { lang: "ko", pinned: true, ...(key ? { translation_key: key } : {}) } }));
+    return request(`/api/drafts/${draft.id}/publish`, { method: "POST", data: { version: draft.version } });
+  };
+  assert.equal((await publish("fifth")).status, 200);
+  addNotice("en", "fifth", "fifth");
+  assert.equal((await publish("sixth")).status, 422);
+  const translated = await publish("notice-1");
+  assert.equal(translated.status, 200);
+  assert.equal((await translated.json()).draft.document.metadata.translation_key, "2026-01-01-notice-1");
+  const opened = await (await request("/api/posts/open", { method: "POST", data: { path: korean } })).json();
+  assert.equal((await request(`/api/drafts/${opened.id}/publish`, { method: "POST", data: { version: opened.version } })).status, 200);
+  noticeSources.set(korean, noticeSources.get(korean).replace("pinned: true", "pinned: false"));
+  assert.equal((await publish("sixth")).status, 422);
+  assert.equal((await publish("another-slug", "2026-01-01-notice-2")).status, 200);
+  noticeSources.set(english, noticeSources.get(english).replace("pinned: true", "draft: true"));
+  assert.equal((await publish("sixth")).status, 200);
+});
+
 test("private drafts and media cannot be read without a session", async () => {
   const value = await create();
   for (const path of ["/api/session", "/api/site-settings", "/api/drafts", `/api/drafts/${value.id}`, `/api/media/${crypto.randomUUID()}`]) {

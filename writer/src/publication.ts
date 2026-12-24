@@ -1,4 +1,4 @@
-import { documentCollection, documentLanguage, documentTranslationKey, postPath, type PostDocument } from "./model";
+import { HttpError, MAX_PINNED_POSTS, documentCollection, documentLanguage, documentTranslationKey, postPath, type PostDocument } from "./model";
 import { slugify } from "../../shared/slug";
 import type { PostSummary } from "./library";
 
@@ -9,6 +9,48 @@ export function publicPath(doc: PostDocument) {
   const slug = encodeURIComponent(kind === "blog" && doc.metadata.slug ? slugify(String(doc.metadata.slug)) : doc.slug);
   if (kind !== "blog") return prefix + "/" + kind + "/" + slug + "/";
   return prefix + "/blog/" + (doc.category.includes("/") ? "category/" + doc.category : doc.date.slice(0, 4)) + "/" + slug + "/";
+}
+
+// Use the same translation identity for the editor, immediate posts and scheduled posts.
+export function publicationInfo(doc: PostDocument) {
+  return {
+    path: doc.sourcePath ?? postPath(doc),
+    slug: doc.slug,
+    language: documentLanguage(doc),
+    translationKey: documentTranslationKey(doc),
+    published: doc.metadata.draft !== true,
+    pinned: doc.metadata.pinned === true,
+  };
+}
+type PublicationInfo = Pick<PostSummary, "path" | "slug" | "language" | "translationKey" | "published" | "pinned">;
+
+export function blogTranslationKey(doc: PostDocument, posts: PublicationInfo[]) {
+  const key = documentTranslationKey(doc);
+  if (doc.sourcePath) return key;
+  // Older translations may use dated filename keys instead of the current slug.
+  const matches = posts.filter((post) => post.slug === doc.slug && post.language !== documentLanguage(doc));
+  if (!matches.length && key === `${doc.date}-${doc.slug}` && !posts.some((post) => post.translationKey === key)) return doc.slug;
+  if (matches.length === 1 && key === doc.slug) return matches[0].translationKey || key;
+  if (matches.length > 1 && !matches.some((post) => post.translationKey === key))
+    throw new HttpError(409, "다른 언어에 같은 주소가 여러 개 있습니다. 원본에서 번역 추가를 선택해 주세요.");
+  return key;
+}
+
+export function noticeGroups<T extends PublicationInfo>(posts: T[], excludePath?: string | null) {
+  const groups = new Map<string, T[]>();
+  for (const post of posts) {
+    if (!post.published || !post.pinned || post.path === excludePath) continue;
+    const key = post.translationKey || post.path;
+    const group = groups.get(key);
+    if (group) group.push(post);
+    else groups.set(key, [post]);
+  }
+  return groups;
+}
+
+export function noticeLimitReached(posts: PublicationInfo[], key: string, excludePath?: string | null) {
+  const groups = noticeGroups(posts, excludePath);
+  return groups.size >= MAX_PINNED_POSTS && !groups.has(key);
 }
 
 export function publicationIssues(doc: PostDocument, posts: PostSummary[] | null) {

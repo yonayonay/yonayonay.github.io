@@ -14,12 +14,11 @@ import {
   contentImages,
   editableDocument,
   documentLanguage,
-  documentTranslationKey,
   documentContent,
   type Draft,
   type PostDocument,
 } from "./model";
-import { publicPath } from "./publication";
+import { publicPath, publicationInfo } from "./publication";
 import { getSiteSettings, saveSiteSettings } from "./settings-github";
 import { IMAGE_LIMIT } from "./media-limits";
 import { MEDIA_CHUNK_SIZE, readMedia } from "./media-storage";
@@ -296,15 +295,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     const repo = await repositoryTree(env, user.token);
     const files = repo.files.filter((file) => file.type === "blob" && isContentPath(file.path) && pathCollection(file.path) === collection);
     const posts = (await readDocuments(env, user.token, repo, files)).map((doc) => ({
-      path: doc.sourcePath,
+      ...publicationInfo(doc),
       publicPath: publicPath(doc),
-      translationKey: documentTranslationKey(doc),
       sha: doc.sourceSha,
       title: doc.title,
       contentHash: contentHash(doc),
-      language: documentLanguage(doc),
-      published: doc.metadata.draft !== true,
-      pinned: doc.metadata.pinned === true,
     }));
     return json({ posts });
   }

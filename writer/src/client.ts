@@ -20,7 +20,7 @@ import { IMAGE_LIMIT } from "./media-limits";
 import { slugify } from "../../shared/slug";
 import { configureCollection, contentLabels, element } from "./workspace-ui";
 import { deploymentTracker } from "./deployment";
-import { publicPath, publicationIssues } from "./publication";
+import { blogTranslationKey, noticeGroups, noticeLimitReached, publicPath, publicationIssues } from "./publication";
 import { tabs, changeLabel, libraryEntries, type DraftSummary, type LibraryTab, type PostSummary } from "./library";
 import { mediaManager } from "./media-manager";
 import "../../astro/public/assets/styles/global.css";
@@ -604,11 +604,15 @@ element("notice-info").addEventListener("click", async () => {
   try {
     const result = await api<{ posts: PostSummary[] }>("/api/posts?collection=blog", { signal: controller.signal });
     if (controller.signal.aborted) return;
-    const notices = result.posts.filter((post) => post.published && post.pinned);
-    count.textContent = `한국어·영어 합계 ${notices.length}/${MAX_PINNED_POSTS}개 · ${Math.max(0, MAX_PINNED_POSTS - notices.length)}개 남음`;
-    for (const post of notices) {
+    const groups = noticeGroups(result.posts);
+    count.textContent = `공지 ${groups.size}/${MAX_PINNED_POSTS}개 · ${Math.max(0, MAX_PINNED_POSTS - groups.size)}개 남음`;
+    for (const group of groups.values()) {
       const item = document.createElement("li");
-      item.textContent = `${post.language === "ko" ? "한국어" : "English"} · ${post.title}`;
+      for (const post of group.sort((a, b) => Number(b.language === "ko") - Number(a.language === "ko"))) {
+        const line = document.createElement("div");
+        line.textContent = `${post.language === "ko" ? "한국어" : "English"} · ${post.title}`;
+        item.append(line);
+      }
       list.append(item);
     }
   } catch {
@@ -630,8 +634,8 @@ pinned.addEventListener("click", (event) => {
     try {
       const result = await api<{ posts: NonNullable<typeof posts> }>("/api/posts?collection=blog");
       if (checkingPinFor !== draft.id || current?.id !== draft.id || locked || switching) return;
-      const others = result.posts.filter((post) => post.published && post.pinned && post.path !== draft.document.sourcePath);
-      if (others.length >= MAX_PINNED_POSTS) {
+      const key = blogTranslationKey(read(), result.posts);
+      if (noticeLimitReached(result.posts, key, draft.document.sourcePath)) {
         window.alert(PIN_LIMIT_MESSAGE);
         return;
       }

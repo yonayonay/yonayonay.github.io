@@ -24,7 +24,8 @@ export interface PostSummary {
   language: string;
   published: boolean;
   pinned: boolean;
-  translationKey?: string;
+  slug: string;
+  translationKey: string;
   publicPath?: string;
   contentHash: string;
 }

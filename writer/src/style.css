@@ -790,6 +790,8 @@ dialog::backdrop {
   padding-left: 1.2rem;
 }
 #notice-list li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
   margin-top: 0.5rem;
 }
 #pinned {
