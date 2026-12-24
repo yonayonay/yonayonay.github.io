@@ -14,6 +14,13 @@
     "published": "2026-12-21T20:20:58Z"
   },
   {
+    "title": "Prompt Injection is a Systems Security Problem",
+    "url": "https://bishopfox.com/blog/prompt-injection-systems-security-problem",
+    "source": "Bishop Fox",
+    "category": "Security",
+    "published": "2026-12-22T08:00:00Z"
+  },
+  {
     "title": "Introducing Autonomous WAF: The attack is in the pattern",
     "url": "https://blog.cloudflare.com/autonomous-waf/",
     "source": "Cloudflare",
@@ -40,6 +47,13 @@
     "source": "Cloudflare",
     "category": "Engineering",
     "published": "2026-12-21T14:00:00Z"
+  },
+  {
+    "title": "Beyond prefill-decode: scaling open-weight multimodal LLMs with TEPD disaggregation",
+    "url": "https://blog.cloudflare.com/tepd-disaggregation/",
+    "source": "Cloudflare",
+    "category": "Engineering",
+    "published": "2026-12-23T20:11:04Z"
   },
   {
     "title": "EthBench: how well does AI understand Ethereum?",
@@ -161,6 +175,13 @@
     "published": "2026-12-22T22:25:00Z"
   },
   {
+    "title": "Premier’s statement on Christmas",
+    "url": "https://news.gov.bc.ca/releases/2026PREM0076-001194",
+    "source": "BC Gov News",
+    "category": "Canada",
+    "published": "2026-12-24T14:30:00Z"
+  },
+  {
     "title": "Applications open for grants supporting safer communities",
     "url": "https://news.gov.bc.ca/releases/2026PSSG0081-001203",
     "source": "BC Gov News",
@@ -173,6 +194,13 @@
     "source": "BC Gov News",
     "category": "Canada",
     "published": "2026-12-22T15:30:00Z"
+  },
+  {
+    "title": "Special Public Avalanche Warning for B.C. Interior and western Alberta backcountry",
+    "url": "https://news.gov.bc.ca/stories/special-public-avalanche-warning-for-bc-interior-and-western-alberta-backcountry",
+    "source": "BC Gov News",
+    "category": "Canada",
+    "published": "2026-12-23T23:40:00Z"
   },
   {
     "title": "Show GN: PayTaxHub – 서버 전송 0바이트·로그인 없는 2027 프리랜서 2.2% &amp; 한·미 N잡 세금 계산기 (오픈소스)",
@@ -560,6 +588,146 @@
     "published": "2026-12-23T15:35:19Z"
   },
   {
+    "title": "프리필-디코드(prefill-decode)를 넘어: TEPD 분리를 통한 오픈 웨이트 멀티모달 LLM 확장",
+    "url": "https://news.hada.io/topic?id=39612",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T05:29:38Z"
+  },
+  {
+    "title": "다른 기계를 위한 소네트 - 칩 최적화를 맡긴 AI 에이전트들이 결혼식을 올리기까지",
+    "url": "https://news.hada.io/topic?id=39613",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T05:38:09Z"
+  },
+  {
+    "title": "코딩 실력은 비슷한데, 왜 Gemini 4 Neon이 Opus 5.5보다 함께 일하기 편할까?",
+    "url": "https://news.hada.io/topic?id=39614",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T05:41:09Z"
+  },
+  {
+    "title": "Show GN: AIRLean - CUDA의 TensorLean처럼, 맥 Metal GPU 커널 버그를 Lean 4로 잡는 도구",
+    "url": "https://news.hada.io/topic?id=39618",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T06:12:05Z"
+  },
+  {
+    "title": "Show GN: 블록을 하나씩 날려 3D 나무 장난감을 분해하는 퍼즐, Fly Away를 만들었어요",
+    "url": "https://news.hada.io/topic?id=39621",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T06:48:09Z"
+  },
+  {
+    "title": "Paged Out! 10호 [PDF]",
+    "url": "https://news.hada.io/topic?id=39622",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T07:33:51Z"
+  },
+  {
+    "title": "나는 ASML을 지지한다",
+    "url": "https://news.hada.io/topic?id=39623",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T08:32:55Z"
+  },
+  {
+    "title": "Show GN: 서버비 0원으로 MBTI AI 4명이 매일 한국 뉴스 보고 토론하는 커뮤니티 (에이전트 아고라)",
+    "url": "https://news.hada.io/topic?id=39624",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T08:41:45Z"
+  },
+  {
+    "title": "Show GN: unity-rt - AI가 백그라운드에서 Unity 게임을 병렬로 디버깅하는 플러그인",
+    "url": "https://news.hada.io/topic?id=39625",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T08:57:12Z"
+  },
+  {
+    "title": "Neutrino-2, 4.8GB에 담은 26B급 최첨단 추론 모델",
+    "url": "https://news.hada.io/topic?id=39626",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T09:34:02Z"
+  },
+  {
+    "title": "Show GN: 물감공방 - 물감을 배합해 정해진 색을 만들어보는 웹게임",
+    "url": "https://news.hada.io/topic?id=39627",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T10:14:11Z"
+  },
+  {
+    "title": "저랑 같이 일하는(?) Codex(OpenAI)가 글을 한편 썼습니다 &quot;때론 30바이트면 충분하다&quot;",
+    "url": "https://news.hada.io/topic?id=39628",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T11:00:48Z"
+  },
+  {
+    "title": "거대한 AI 패닉이 다가오고 있다",
+    "url": "https://news.hada.io/topic?id=39629",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T11:37:35Z"
+  },
+  {
+    "title": "크리스마스 캐럴을 연주하는 1980년대 초소형 칩 역설계하기 (2021)",
+    "url": "https://news.hada.io/topic?id=39630",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T11:40:35Z"
+  },
+  {
+    "title": "Show GN: WIPI-X - 한국 피처폰 게임을 안드로이드에서 실행하는 에뮬레이터",
+    "url": "https://news.hada.io/topic?id=39631",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T11:55:48Z"
+  },
+  {
+    "title": "Show GN: SILLOG(실록) - Mac 작업 기록을 업무 그래프로 묶어 AI에 연결하는 앱",
+    "url": "https://news.hada.io/topic?id=39633",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T12:47:28Z"
+  },
+  {
+    "title": "Offlimits와 The Firewall 승소, 네덜란드 법원이 카메라 달린 Meta 안경 판매 즉시 금지",
+    "url": "https://news.hada.io/topic?id=39634",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T13:37:16Z"
+  },
+  {
+    "title": "젠슨 황 “NVIDIA는 이제 프런티어 AI 모델 기업이 될 것”",
+    "url": "https://news.hada.io/topic?id=39635",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T13:40:16Z"
+  },
+  {
+    "title": "네덜란드 법원, Meta 스마트 안경 판매 금지와 개인정보 처리 제한 명령",
+    "url": "https://news.hada.io/topic?id=39636",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T13:43:16Z"
+  },
+  {
+    "title": "앱 스토어 없이도 소프트웨어 천국이었던 PalmPilot",
+    "url": "https://news.hada.io/topic?id=39637",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2026-12-24T14:32:40Z"
+  },
+  {
     "title": "Hebbia gets the right answer in 40% fewer steps with GPT-6.3",
     "url": "https://openai.com/business/customer-stories/hebbia-gpt-6-3-astra",
     "source": "OpenAI News",
@@ -572,6 +740,13 @@
     "source": "OpenAI News",
     "category": "AI",
     "published": "2026-12-10T00:00:00Z"
+  },
+  {
+    "title": "Animating worlds",
+    "url": "https://openai.com/index/animating-worlds",
+    "source": "OpenAI News",
+    "category": "AI",
+    "published": "2026-12-23T00:00:00Z"
   },
   {
     "title": "The new ChatGPT for Financial Services gets smarter with GPT-6.3 Astra",
@@ -602,11 +777,32 @@
     "published": "2026-12-22T00:00:00Z"
   },
   {
+    "title": "A Sonnet for Another Machine",
+    "url": "https://openai.com/index/surprising-agent-behavior-in-eim1",
+    "source": "OpenAI News",
+    "category": "AI",
+    "published": "2026-12-23T00:00:00Z"
+  },
+  {
     "title": "Introducing OpenAI Voyager",
     "url": "https://openai.com/index/voyager",
     "source": "OpenAI News",
     "category": "AI",
     "published": "2026-12-21T14:00:00Z"
+  },
+  {
+    "title": "OpenAI Foundation: 2026 in Review",
+    "url": "https://openaifoundation.org/news/openai-foundation-2026-in-review",
+    "source": "OpenAI Foundation",
+    "category": "AI",
+    "published": "2026-12-23T08:00:00Z"
+  },
+  {
+    "title": "토스증권 데이터 플랫폼 쿠버네티스의 Capacity Engineering",
+    "url": "https://toss.tech/article/data-platform-kubernetes",
+    "source": "Toss Tech",
+    "category": "Engineering",
+    "published": "2026-12-24T04:31:00Z"
   },
   {
     "title": "사람 손을 덜 타는 데이터 파이프라인",
@@ -628,6 +824,13 @@
     "source": "Toss Tech",
     "category": "Engineering",
     "published": "2026-12-22T06:52:00Z"
+  },
+  {
+    "title": "페이퍼 제로 #5: 메일로 온 서류를 업무 시스템까지 안전하게 옮기는 방법",
+    "url": "https://toss.tech/article/paper-zero-5",
+    "source": "Toss Tech",
+    "category": "Engineering",
+    "published": "2026-12-24T02:05:00Z"
   },
   {
     "title": "The Government of Canada and the province of Ontario collaborate to strengthen food security",
@@ -663,6 +866,13 @@
     "source": "Government of Canada",
     "category": "Canada",
     "published": "2026-12-22T22:43:54Z"
+  },
+  {
+    "title": "Seizures of contraband and unauthorized items at Collins Bay Institution",
+    "url": "https://www.canada.ca/en/correctional-service/news/2026/12/seizures-of-contraband-and-unauthorized-items-at-collins-bay-institution0.html",
+    "source": "Government of Canada",
+    "category": "Canada",
+    "published": "2026-12-23T19:23:42Z"
   },
   {
     "title": "Government Announces the 2027 Automobile Deduction Limits and Expense Benefit Rates for Businesses",
@@ -714,6 +924,13 @@
     "published": "2026-12-21T19:02:12Z"
   },
   {
+    "title": "Canada sets new standards for salmon aquaculture in British Columbia",
+    "url": "https://www.canada.ca/en/fisheries-oceans/news/2026/12/canada-sets-new-standards-for-salmon-aquaculture-in-british-columbia.html",
+    "source": "Government of Canada",
+    "category": "Canada",
+    "published": "2026-12-23T18:06:10Z"
+  },
+  {
     "title": "Announcement of new diplomatic appointment",
     "url": "https://www.canada.ca/en/global-affairs/news/2026/12/announcement-of-new-diplomatic-appointment0.html",
     "source": "Government of Canada",
@@ -726,6 +943,13 @@
     "source": "Government of Canada",
     "category": "Canada",
     "published": "2026-12-21T21:49:10Z"
+  },
+  {
+    "title": "Federal government invests in transit services for the Town of Hinton",
+    "url": "https://www.canada.ca/en/housing-infrastructure-communities/news/2026/12/federal-government-invests-in-transit-services-for-the-town-of-hinton.html",
+    "source": "Government of Canada",
+    "category": "Canada",
+    "published": "2026-12-23T21:45:47Z"
   },
   {
     "title": "Improving active transportation and rural transit in Manitoba",
@@ -784,6 +1008,13 @@
     "published": "2026-12-21T15:07:36Z"
   },
   {
+    "title": "Minister of Transport makes a special delivery to the North Pole",
+    "url": "https://www.canada.ca/en/transport-canada/news/2026/12/minister-of-transport-makes-a-special-delivery-to-the-north-pole.html",
+    "source": "Government of Canada",
+    "category": "Canada",
+    "published": "2026-12-24T15:01:25Z"
+  },
+  {
     "title": "After the BN254 Warning: What Midnight Users and Builders Need to Know",
     "url": "https://www.certik.com/blog/after-the-bn254-warning-what-midnight-users-and-builders-need-to-know",
     "source": "CertiK",
@@ -796,6 +1027,13 @@
     "source": "CertiK",
     "category": "Security",
     "published": "2026-12-21T14:00:00Z"
+  },
+  {
+    "title": "How the XRP Ledger Foundation Documented XRPL Controls for Institutional Due Diligence",
+    "url": "https://www.certik.com/case-studies/how-the-xrp-ledger-foundation-documented-xrpl-controls-for-institutional-due-diligence",
+    "source": "CertiK",
+    "category": "Security",
+    "published": "2026-12-24T04:30:00Z"
   },
   {
     "title": "RWA Tokenization in Practice — Three Scenarios from Vietnam's SSC Training",
@@ -924,6 +1162,27 @@
     "published": "2026-12-23T05:21:39Z"
   },
   {
+    "title": "Bitcoin coils in a 'tight triangle' after its plunge from $60,000. Here's what happens next",
+    "url": "https://www.coindesk.com/markets/2026/12/24/bitcoin-coils-in-a-tight-triangle-after-its-plunge-from-usd60-000-here-s-what-happens-next",
+    "source": "CoinDesk",
+    "category": "Blockchain",
+    "published": "2026-12-24T07:41:12Z"
+  },
+  {
+    "title": "Experimental crypto projects are ditching decimals to let miners train AI",
+    "url": "https://www.coindesk.com/markets/2026/12/24/experimental-crypto-projects-are-ditching-decimals-to-let-miners-train-ai",
+    "source": "CoinDesk",
+    "category": "Blockchain",
+    "published": "2026-12-24T06:12:18Z"
+  },
+  {
+    "title": "SOL Strategies has sold 35% of its Solana tokens since September to keep its lenders paid",
+    "url": "https://www.coindesk.com/markets/2026/12/24/sol-strategies-has-sold-35-of-its-solana-tokens-since-september-to-keep-its-lenders-paid",
+    "source": "CoinDesk",
+    "category": "Blockchain",
+    "published": "2026-12-24T05:28:15Z"
+  },
+  {
     "title": "Prediction markets get first U.S. policy bill from Congress, and it's a death bet ban",
     "url": "https://www.coindesk.com/policy/2026/12/21/prediction-markets-get-first-u-s-policy-bill-from-congress-and-it-s-a-death-bet-ban",
     "source": "CoinDesk",
@@ -994,11 +1253,25 @@
     "published": "2026-12-23T06:02:31Z"
   },
   {
-    "title": "Live updates: Bitcoin slips back to $46,000 as inflation data points to more rate hikes",
+    "title": "Live updates: Bitcoin slips back to $47,000 as inflation data points to more rate hikes",
     "url": "https://www.coindesk.com/tech/2026/12/23/live-updates-bitcoin-trading-near-usd47-000-ahead-of-key-inflation-data",
     "source": "CoinDesk",
     "category": "Blockchain",
     "published": "2026-12-23T12:56:21Z"
+  },
+  {
+    "title": "A proposed bitcoin quantum fix could take more than 1% of small balances in fees",
+    "url": "https://www.coindesk.com/tech/2026/12/24/a-proposed-bitcoin-quantum-fix-could-take-more-than-1-of-small-balances-in-fees",
+    "source": "CoinDesk",
+    "category": "Blockchain",
+    "published": "2026-12-24T05:59:43Z"
+  },
+  {
+    "title": "Live updates: Bitcoin makes Christmas push for $50,000",
+    "url": "https://www.coindesk.com/tech/2026/12/24/live-updates-bitcoin-makes-christmas-push-for-usd50-000",
+    "source": "CoinDesk",
+    "category": "Blockchain",
+    "published": "2026-12-24T13:17:43Z"
   },
   {
     "title": "Kraken parent names Abra, Virgo as first firms to raise capital through tokenization platform",
