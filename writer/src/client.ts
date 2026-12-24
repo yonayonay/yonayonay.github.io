@@ -18,7 +18,9 @@ import { richEditor } from "./rich-editor";
 import { IMAGE_LIMIT } from "./media-limits";
 import { slugify } from "../../shared/slug";
 import { configureCollection, contentLabels, element } from "./workspace-ui";
-import { changeLabel, libraryEntries, type DraftSummary, type LibraryTab, type PostSummary } from "./library";
+import { deploymentTracker } from "./deployment";
+import { publicPath, publicationIssues } from "./publication";
+import { tabs, changeLabel, libraryEntries, type DraftSummary, type LibraryTab, type PostSummary } from "./library";
 import { mediaManager } from "./media-manager";
 import "../../astro/public/assets/styles/global.css";
 import "./style.css";
@@ -39,6 +41,22 @@ libraryToggle.addEventListener("click", () => {
   setLibraryCollapsed(!library.hidden);
   sessionStorage.setItem(libraryPreference, String(library.hidden));
 });
+const more = element("nav-more");
+function mobile() {
+  return window.matchMedia?.("(max-width: 800px)").matches ?? false;
+}
+function showList() {
+  setLibraryCollapsed(false);
+  library.scrollIntoView?.({ block: "start" });
+}
+more.onclick = () => more.setAttribute("aria-expanded", String(more.getAttribute("aria-expanded") !== "true"));
+element("admin-nav").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    more.setAttribute("aria-expanded", "false");
+    more.focus();
+  }
+});
+element("mobile-list").onclick = showList;
 const apiBase = document.querySelector<HTMLMetaElement>('meta[name="writer-api"]')?.content ?? "";
 const loginNonceKey = "writer.login-nonce";
 const sessionKey = "writer.session";
@@ -77,6 +95,7 @@ let checkingPinFor: string | null = null;
 let saveFlight: Promise<void> | null = null;
 let timer: ReturnType<typeof setTimeout>;
 let drafts: DraftSummary[] = [];
+let trashDrafts: DraftSummary[] = [];
 let posts: PostSummary[] | null = null;
 let trashedPaths = new Set<string>();
 let libraryTab: LibraryTab = "draft";
@@ -100,10 +119,19 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const data = await result.json().catch(() => {
     throw new ApiError("서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.", result.status);
   });
+  if (result.status === 401 && path !== "/api/session") {
+    const alert = element("session-alert");
+    if (alert.hidden) {
+      alert.hidden = false;
+      alert.scrollIntoView?.({ block: "nearest" });
+    }
+    element("session-message").textContent = "로그인이 만료되었습니다. 작성 중인 글은 이 탭에서 복구할 수 있습니다.";
+  }
   if (!result.ok) throw new ApiError(data.error ?? "요청을 처리하지 못했습니다.", result.status);
   return data as T;
 }
-const manager = siteManager(api, leave, selectCollection);
+const deployment = deploymentTracker(api);
+const manager = siteManager(api, () => (switching ? Promise.resolve(false) : leave()), selectCollection, deployment.start);
 const composer = richEditor({
   onChange: scheduleSave,
   onComposition: (active) => {
@@ -133,12 +161,17 @@ const attachments = mediaManager({
   report,
 });
 
+function setSwitching(value: boolean) {
+  switching = value;
+  element("editor").inert = value;
+  element("editor").setAttribute("aria-busy", String(value));
+}
 async function selectCollection(kind: ContentCollection): Promise<boolean> {
   if (switching) return false;
   if (selectedCollection === kind) return true;
-  switching = true;
+  setSwitching(true);
   listRevision++;
-  const menus = ["posts", "books", "projects", "about", "categories", "favorites"].map((item) => element<HTMLButtonElement>(`manage-${item}`));
+  const menus = document.querySelectorAll<HTMLButtonElement>("#admin-nav button[id^=manage-]");
   menus.forEach((button) => {
     button.disabled = true;
   });
@@ -157,6 +190,8 @@ async function selectCollection(kind: ContentCollection): Promise<boolean> {
     conflict = false;
     clearTimeout(timer);
     posts = null;
+    trashDrafts = [];
+    if (mobile()) setLibraryCollapsed(false);
     setLibraryTab("draft");
     drafts = result.drafts;
     trashedPaths = new Set(result.trashedPaths);
@@ -174,7 +209,7 @@ async function selectCollection(kind: ContentCollection): Promise<boolean> {
     report(error);
     return false;
   } finally {
-    switching = false;
+    setSwitching(false);
     menus.forEach((button) => {
       button.disabled = false;
     });
@@ -199,16 +234,18 @@ async function imageSrc(source: string): Promise<string> {
 
 function status(value: string) {
   element("save-status").textContent = value;
+  element("mobile-status").textContent = value === "모든 변경사항 저장됨" ? "저장됨" : value;
 }
 function notice(message: string) {
   const target = element("notice");
+  delete target.dataset.error;
   target.textContent = message;
   target.hidden = false;
 }
 function report(error: unknown) {
   const message = error instanceof Error ? error.message : "요청을 처리하지 못했습니다.";
-  if (error instanceof ApiError && error.status === 409) conflict = true;
-  status(element("editor").hidden ? message : "저장 확인 필요");
+  if (dirty) cacheDraft();
+  status(element("editor").hidden ? message : dirty ? "저장 실패" : "확인 필요");
   notice(message);
 }
 function read(): PostDocument {
@@ -318,6 +355,7 @@ function showDraft(value: Draft) {
     category.add(new Option(doc.category, doc.category));
   category.value = doc.category;
   element("editor").hidden = false;
+  if (mobile() && selectedCollection !== "about") setLibraryCollapsed(true);
   manager.refreshCategories();
   slug.required = !doc.sourcePath;
   element("slug-label").textContent = slug.required ? "글 주소 *" : "글 주소";
@@ -333,11 +371,71 @@ function showDraft(value: Draft) {
   element("unpublish").hidden = !doc.sourcePath || selectedCollection === "about" || doc.metadata.draft === true;
 
   attachments.changed();
-  status("모든 변경사항 저장됨");
+  status(value.version === 0 ? "새 초안" : "모든 변경사항 저장됨");
   view(false);
   updatePreview();
   renderList();
 }
+const recoveryKey = "writer.unsaved.v1";
+function cacheDraft() {
+  if (!current || !dirty) return true;
+  try {
+    sessionStorage.setItem(recoveryKey, JSON.stringify({ ...current, document: read() }));
+    return true;
+  } catch {
+    notice("임시 복구본을 보관하지 못했습니다. 이동 전 내용을 내려받아 주세요.");
+    return false;
+  }
+}
+element("sign-in-again").onclick = () => {
+  if (manager.isDirty() && !window.confirm("저장하지 않은 사이트 설정은 복구되지 않습니다. 설정을 내려받으셨나요?")) return;
+  if (locked || switching || saveFlight) {
+    notice("진행 중인 작업이 끝난 뒤 다시 로그인해 주세요.");
+    return;
+  }
+  if (!cacheDraft()) return;
+  clearTimeout(timer);
+  dirty = false;
+  sessionStorage.removeItem(sessionKey);
+  if (apiBase) openSiteLogin();
+  else location.href = "/auth/login";
+};
+async function recover() {
+  const data = sessionStorage.getItem(recoveryKey);
+  if (!data) return;
+  const local = JSON.parse(data) as Draft;
+  const kind = documentCollection(local.document);
+  if (!(await selectCollection(kind))) return;
+  let remote: Draft | null = null;
+  if (local.version !== 0) {
+    try {
+      remote = await api<Draft>("/api/drafts/" + local.id);
+    } catch {
+      showDraft(local);
+      dirty = conflict = true;
+      status("복구본 확인 필요");
+      notice("서버 원본을 확인할 수 없습니다. 복구본을 내려받아 보관한 뒤 다시 연결해 주세요.");
+      return;
+    }
+  }
+  if (remote && JSON.stringify(remote.document) === JSON.stringify(local.document)) {
+    sessionStorage.removeItem(recoveryKey);
+    showDraft(remote);
+    return;
+  }
+  setLibraryTab(!local.document.sourcePath ? "draft" : local.document.metadata.draft === true ? "unpublished" : "post");
+  showDraft(local);
+  dirty = true;
+  conflict = !!remote && local.version !== remote.version;
+  if (conflict) {
+    status("복구본 확인 필요");
+    notice("서버에도 변경이 있어 자동 저장을 멈췄습니다. 복구본을 내려받은 뒤 목록에서 서버 버전을 다시 열어 주세요.");
+  } else {
+    status("복구됨 · 저장 필요");
+    notice("이 탭에서 저장하지 못한 글을 복구했습니다. 내용을 확인한 뒤 저장해 주세요.");
+  }
+}
+
 async function save(): Promise<void> {
   if (saveFlight) {
     await saveFlight;
@@ -345,21 +443,48 @@ async function save(): Promise<void> {
     return;
   }
   if (!current || !dirty) return;
-  if (conflict) throw new Error("다른 기기의 변경과 충돌했습니다. 먼저 내용을 내려받고 목록에서 초안을 다시 열어 주세요.");
+  if (conflict) {
+    const error = new Error("다른 기기의 변경과 충돌했습니다. 먼저 내용을 내려받고 목록에서 초안을 다시 열어 주세요.");
+    report(error);
+    throw error;
+  }
   const snapshot = read();
   const id = current.id;
   const version = current.version;
   status("저장 중…");
   saveFlight = (async () => {
-    const saved = await api<Draft & { contentHash?: string }>(`/api/drafts/${id}`, {
-      method: "PUT",
-      body: JSON.stringify({ document: snapshot, version }),
-    });
+    const saved: Draft & { contentHash?: string } =
+      version === 0
+        ? await api<Draft>("/api/drafts", { method: "POST", body: JSON.stringify({ document: snapshot, clientId: id }) })
+        : await api<Draft & { contentHash?: string }>(`/api/drafts/${id}`, {
+            method: "PUT",
+            body: JSON.stringify({ document: snapshot, version }),
+          });
     if (current?.id === id) {
       current = saved;
       details.acceptSaved(saved.document.metadata);
       dirty = JSON.stringify(read()) !== JSON.stringify(snapshot);
+      if (dirty) cacheDraft();
+      else {
+        sessionStorage.removeItem(recoveryKey);
+        if (element("notice").dataset.error === "save") element("notice").hidden = true;
+      }
       status(dirty ? "저장 대기 중" : "모든 변경사항 저장됨");
+    }
+    if (version === 0) {
+      drafts = drafts.filter((item) => item.id !== saved.id);
+      drafts.unshift({
+        id: saved.id,
+        title: snapshot.title,
+        language: documentLanguage(saved.document),
+        sourcePath: null,
+        sourceSha: null,
+        published: false,
+        updated: saved.updated,
+        version: saved.version,
+      });
+      renderList();
+      return;
     }
     const entry = drafts.find((item) => item.id === id);
     if (entry) {
@@ -374,7 +499,9 @@ async function save(): Promise<void> {
   try {
     await saveFlight;
   } catch (error) {
+    if (error instanceof ApiError && error.status === 409 && current?.id === id) conflict = true;
     report(error);
+    element("notice").dataset.error = "save";
     throw error;
   } finally {
     saveFlight = null;
@@ -382,11 +509,16 @@ async function save(): Promise<void> {
 }
 async function leave(): Promise<boolean> {
   if (locked) return false;
-  if (conflict && dirty)
-    return window.confirm("다른 기기의 변경과 충돌해 현재 내용이 저장되지 않았습니다. 내려받기로 내용을 보관한 뒤 이동하세요. 그래도 이동할까요?");
+  if (conflict && dirty) {
+    if (!window.confirm("다른 기기의 변경과 충돌해 현재 내용이 저장되지 않았습니다. 내려받기로 내용을 보관한 뒤 이동하세요. 그래도 이동할까요?"))
+      return false;
+    sessionStorage.removeItem(recoveryKey);
+    return true;
+  }
   try {
     await save();
     if (dirty) await save();
+    if (dirty) return false;
     return true;
   } catch {
     return false;
@@ -398,6 +530,7 @@ function scheduleSave() {
   status(composer.isComposing() ? "작성 중…" : "저장 대기 중");
   clearTimeout(timer);
   if (composer.isComposing()) return;
+  cacheDraft();
   timer = setTimeout(() => {
     void save().catch(() => {});
   }, 1500);
@@ -455,12 +588,16 @@ title.addEventListener("blur", () => {
   }
 });
 window.addEventListener("beforeunload", (event) => {
+  cacheDraft();
   if (dirty || saveFlight || locked || manager.isDirty()) {
     event.preventDefault();
   }
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && dirty) void save().catch(() => {});
+  if (document.hidden && dirty) {
+    cacheDraft();
+    void save().catch(() => {});
+  }
 });
 window.addEventListener("online", () => {
   if (dirty && !conflict) void save().catch(() => {});
@@ -596,13 +733,14 @@ element("download").addEventListener("click", () => {
 });
 
 function setLibraryTab(tab: LibraryTab) {
-  if ((libraryTab === "trash") !== (tab === "trash")) drafts = [];
   libraryTab = tab;
   listRevision++;
-  for (const name of ["draft", "post", "trash"]) element(name + "-tab").setAttribute("aria-pressed", String(name === tab));
+  for (const name of tabs) element(name + "-tab").setAttribute("aria-pressed", String(name === tab));
   element("post-list").textContent = "목록을 불러오는 중…";
   if (!current) {
-    element("empty-heading").textContent = tab === "trash" ? "휴지통" : tab === "post" ? "발행된 콘텐츠" : "초안";
+    element("empty-heading").textContent = { trash: "휴지통", post: "발행된 콘텐츠", draft: "초안", unpublished: "발행 취소", orphan: "원본 확인" }[
+      tab
+    ];
     element("empty-description").textContent = tab === "trash" ? "되돌릴 항목의 복원 버튼을 선택하세요." : "목록에서 편집할 항목을 선택하세요.";
   }
 }
@@ -611,10 +749,10 @@ function fetchDrafts(kind: ContentCollection, trash = false) {
 }
 async function refreshLibrary(reloadPosts = false, loadedDrafts?: Awaited<ReturnType<typeof fetchDrafts>>) {
   const revision = ++listRevision;
-  const trash = libraryTab === "trash";
-  const needPosts = !trash && selectedCollection !== "about" && (reloadPosts || !posts);
-  const [working, repository] = await Promise.allSettled([
-    loadedDrafts ?? fetchDrafts(selectedCollection, trash),
+  const needPosts = selectedCollection !== "about" && (reloadPosts || !posts);
+  const [working, trashed, repository] = await Promise.allSettled([
+    loadedDrafts ?? fetchDrafts(selectedCollection),
+    fetchDrafts(selectedCollection, true),
     needPosts ? api<{ posts: PostSummary[] }>(`/api/posts?collection=${selectedCollection}`) : null,
   ]);
   if (revision !== listRevision) return;
@@ -624,10 +762,12 @@ async function refreshLibrary(reloadPosts = false, loadedDrafts?: Awaited<Return
     const local = latest.get(draft.id);
     return local && local.version > draft.version ? local : draft;
   });
-  if (!trash) trashedPaths = new Set(working.value.trashedPaths);
+  trashedPaths = new Set(working.value.trashedPaths);
+  if (trashed.status === "fulfilled") trashDrafts = trashed.value.drafts;
   if (repository.status === "fulfilled" && repository.value) posts = repository.value.posts;
   renderList();
   if (repository.status === "rejected") throw repository.reason;
+  if (trashed.status === "rejected") throw trashed.reason;
 }
 function updateDocumentState() {
   if (!current) return;
@@ -638,7 +778,8 @@ function updateDocumentState() {
     post,
     drafts.find((draft) => draft.id === current!.id)
   );
-  element("document-state").textContent = published ? changes || "발행됨" : doc.sourcePath ? "발행 취소됨" : "비공개 초안";
+  element("document-state").textContent =
+    libraryTab === "orphan" ? "원본 확인 필요" : published ? changes || "발행됨" : doc.sourcePath ? "발행 취소됨" : "비공개 초안";
   element("publish").textContent =
     selectedCollection === "about" ? "소개 반영하기" : published ? "수정사항 발행" : doc.sourcePath ? "다시 발행" : "발행하기";
   element("save").textContent = published ? "수정본 저장" : "초안 저장";
@@ -649,7 +790,22 @@ function renderList() {
   const search = element<HTMLInputElement>("search").value.trim().toLowerCase();
   const container = element("post-list");
   container.replaceChildren();
-  const entries = libraryEntries(libraryTab, drafts, posts, trashedPaths);
+  const lists = tabs.map((tab) => {
+    const items = libraryEntries(tab, tab === "trash" ? trashDrafts : drafts, posts, trashedPaths);
+    const button = element(tab + "-tab");
+    button.querySelector("span")!.textContent = String(items.length);
+    button.hidden = tab === "orphan" && !items.length && libraryTab !== tab;
+    return items;
+  });
+  const entries = lists[tabs.indexOf(libraryTab)];
+  const note = element("library-note");
+  note.textContent =
+    libraryTab === "orphan"
+      ? "저장소에서 원래 경로를 찾지 못했습니다. 작업본은 그대로 보관됩니다."
+      : libraryTab === "unpublished"
+        ? "저장소에 비공개로 표시된 글입니다. 처음부터 비공개였던 글도 포함됩니다."
+        : "";
+  note.hidden = !note.textContent;
   for (const item of entries) {
     if (languageFilter.value !== "all" && item.language !== languageFilter.value) continue;
     if (!`${item.title} ${item.draft?.title ?? ""} ${item.path ?? ""} ${item.detail} ${item.change ?? ""}`.toLowerCase().includes(search)) continue;
@@ -702,47 +858,51 @@ function renderList() {
           ? "휴지통이 비어 있습니다."
           : libraryTab === "post"
             ? "발행된 항목이 없습니다."
-            : "아직 초안이 없습니다.";
+            : libraryTab === "unpublished"
+              ? "발행 취소한 항목이 없습니다."
+              : libraryTab === "orphan"
+                ? "확인할 항목이 없습니다."
+                : "아직 초안이 없습니다.";
     container.append(empty);
   }
 }
 async function openDraft(id: string) {
   if (switching) return;
-  switching = true;
+  setSwitching(true);
   try {
     if (!(await leave())) return;
     showDraft(await api<Draft>(`/api/drafts/${id}`));
   } finally {
-    switching = false;
+    setSwitching(false);
   }
 }
 async function restoreDraft(id: string, version: number) {
   if (switching || locked) return;
-  switching = true;
+  setSwitching(true);
   setLocked(true);
   try {
     const restored = await api<Draft>(`/api/drafts/${id}/restore`, { method: "POST", body: JSON.stringify({ version }) });
     const { sourcePath, metadata } = restored.document;
     const isPublished = posts ? posts.some((post) => post.path === sourcePath && post.published) : sourcePath && metadata.draft !== true;
-    setLibraryTab(isPublished ? "post" : "draft");
+    setLibraryTab(isPublished ? "post" : sourcePath ? "unpublished" : "draft");
     resetLibraryFilters();
     showDraft(restored);
     await refreshLibrary();
     status("항목을 복원했습니다.");
   } finally {
     setLocked(false);
-    switching = false;
+    setSwitching(false);
   }
 }
 async function openPost(path: string) {
   if (switching) return;
-  switching = true;
+  setSwitching(true);
   try {
     if (!(await leave())) return;
     showDraft(await api<Draft>("/api/posts/open", { method: "POST", body: JSON.stringify({ path }) }));
     await refreshLibrary();
   } finally {
-    switching = false;
+    setSwitching(false);
   }
 }
 languageFilter.addEventListener("change", renderList);
@@ -756,7 +916,7 @@ element("add-translation").addEventListener(
   () =>
     void (async () => {
       if (!current?.document.sourcePath || switching || locked) return;
-      switching = true;
+      setSwitching(true);
       try {
         if (!(await leave())) return;
         const document = translationDraft(read());
@@ -770,17 +930,17 @@ element("add-translation").addEventListener(
             ? `${locale} 프로젝트 초안을 만들었습니다. 제목과 한 줄 설명을 번역한 뒤 발행하세요.`
             : `${locale} 번역 초안을 만들었습니다. 원문 본문과 이미지를 가져왔습니다. 제목·요약·본문을 번역한 뒤 별도로 발행하세요.`
         );
-        title.focus();
       } finally {
-        switching = false;
+        setSwitching(false);
       }
+      title.focus();
     })().catch(report)
 );
 element("search").addEventListener("input", renderList);
 async function switchLibraryTab(tab: LibraryTab) {
   if (locked || switching) return;
   if (tab !== libraryTab) {
-    switching = true;
+    setSwitching(true);
     try {
       if (!(await leave())) return;
       current = null;
@@ -789,14 +949,13 @@ async function switchLibraryTab(tab: LibraryTab) {
       element("editor").hidden = true;
       element("empty").hidden = false;
     } finally {
-      switching = false;
+      setSwitching(false);
     }
   }
   setLibraryTab(tab);
   await refreshLibrary(tab === "post");
 }
-for (const tab of ["draft", "post", "trash"] as const)
-  element(tab + "-tab").addEventListener("click", () => void switchLibraryTab(tab).catch(report));
+for (const tab of tabs) element(tab + "-tab").addEventListener("click", () => void switchLibraryTab(tab).catch(report));
 
 function resetLibraryFilters() {
   element<HTMLInputElement>("search").value = "";
@@ -811,7 +970,7 @@ element("new-post").addEventListener(
         status("카테고리를 추가한 뒤 새 글을 작성해 주세요.");
         return;
       }
-      switching = true;
+      setSwitching(true);
       try {
         if (!(await leave())) return;
         const today = new Date();
@@ -829,25 +988,25 @@ element("new-post").addEventListener(
           sourcePath: null,
           sourceSha: null,
         };
-        showDraft(await api<Draft>("/api/drafts", { method: "POST", body: JSON.stringify({ document }) }));
         setLibraryTab("draft");
-        await refreshLibrary();
+        showDraft({ id: crypto.randomUUID(), document, updated: today.toISOString(), version: 0 });
         view(false);
-        title.focus();
       } finally {
-        switching = false;
+        setSwitching(false);
       }
+      title.focus();
     })().catch(report)
 );
 
 async function attach(input: File | File[], target: "body" | "cover" | "img" | "profile.image" = "body") {
-  if (!current || locked) return;
+  if (!current || locked || switching) return;
   const files = Array.isArray(input) ? input : [input];
   if (files.length > 2) throw new Error("한 번에 이미지를 두 장까지 선택해 주세요.");
   if (files.some((file) => !/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > IMAGE_LIMIT))
     throw new Error(`${IMAGE_LIMIT / 1024 / 1024}MB 이하의 PNG, JPG, WebP, GIF 이미지를 선택해 주세요.`);
   setLocked(true);
   status("이미지 저장 중…");
+  if (current.version === 0) dirty = true;
   try {
     await save();
     const images = [];
@@ -919,23 +1078,25 @@ unpublishDialog.addEventListener("close", () => {
       await save();
       if (dirty) await save();
       status("발행 취소 중…");
-      const result = await api<{ draft: Draft; workflowUrl: string }>(`/api/drafts/${id}/unpublish`, {
+      const result = await api<{ draft: Draft; workflowUrl: string; commit?: string }>(`/api/drafts/${id}/unpublish`, {
         method: "POST",
         body: JSON.stringify({ version: current!.version }),
       });
       showDraft(result.draft);
+      deployment.start(result, result.draft.document.metadata.draft === true ? undefined : publicPath(result.draft.document));
       posts = null;
-      notice("발행을 취소했습니다. 배포가 끝나면 사이트에서 숨겨집니다. ");
+      notice("발행을 취소했습니다. ");
       const link = document.createElement("a");
       link.href = result.workflowUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = "배포 상태 확인";
       element("notice").append(link);
-      setLibraryTab("draft");
+      setLibraryTab("unpublished");
+      if (mobile()) setLibraryCollapsed(false);
       resetLibraryFilters();
       await refreshLibrary();
-      status("발행 취소 완료 · 사이트 반영 대기");
+      status("발행 취소 완료");
     } finally {
       setLocked(false);
     }
@@ -945,7 +1106,15 @@ let pendingTrashId: string | null = null;
 element("delete-draft").addEventListener("click", () => {
   if (!current || locked || switching) return;
   pendingTrashId = current.id;
-  element("delete-draft-title").textContent = current.document.title || "제목 없는 초안";
+  if (current.version === 0 && !dirty) {
+    current = null;
+    element("editor").hidden = true;
+    element("empty").hidden = false;
+    setLibraryCollapsed(false);
+    status("빈 초안을 닫았습니다.");
+    return;
+  }
+  element("delete-draft-title").textContent = title.value || "제목 없는 초안";
   deleteDialog.returnValue = "";
   deleteDialog.showModal();
 });
@@ -958,12 +1127,13 @@ deleteDialog.addEventListener("close", () => {
     try {
       await save();
       if (dirty) await save();
-      await api(`/api/drafts/${id}`, { method: "DELETE", body: JSON.stringify({ version: current!.version }) });
+      if (current!.version > 0) await api(`/api/drafts/${current!.id}`, { method: "DELETE", body: JSON.stringify({ version: current!.version }) });
       current = null;
       dirty = false;
       clearTimeout(timer);
       element("editor").hidden = true;
       element("empty").hidden = false;
+      if (mobile()) setLibraryCollapsed(false);
       setLibraryTab("trash");
       resetLibraryFilters();
       await refreshLibrary();
@@ -975,30 +1145,59 @@ deleteDialog.addEventListener("close", () => {
 });
 element("publish").addEventListener("click", () => {
   if (selectedCollection === "projects" && (!title.reportValidity() || !projectLink.reportValidity())) return;
+  if (!current || locked || switching) return;
+  const doc = read();
+  const summary = [
+    doc.title.trim() || "제목 없음",
+    [documentLanguage(doc) === "ko" ? "한국어" : "English", selectedCollection === "blog" ? category.selectedOptions[0]?.textContent : "", doc.date]
+      .filter(Boolean)
+      .join(" · "),
+  ];
+  element("publish-summary").textContent = summary.join("\n");
+  element("publish-url").textContent = doc.slug || selectedCollection === "about" ? new URL(publicPath(doc), "https://yonayonay.github.io").href : "";
+  const issues = publicationIssues(doc, posts);
+  const list = element("publish-issues");
+  list.replaceChildren();
+  for (const [field, message] of issues) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = message + " →";
+    button.onclick = () => {
+      dialog.close("cancel");
+      let target = element(field);
+      if (field === "body") {
+        view(false);
+        target = composer.isSource() ? body : (element("rich-body").querySelector<HTMLElement>('[contenteditable="true"]') ?? body);
+      }
+      target.scrollIntoView?.({ block: "center" });
+      target.focus();
+    };
+    list.append(button);
+  }
+  dialog.querySelector<HTMLButtonElement>('button[value="publish"]')!.disabled = !!issues.length;
   dialog.returnValue = "";
   dialog.showModal();
 });
 dialog.addEventListener("close", () => {
   if (dialog.returnValue !== "publish" || !current || locked) return;
-  const draftId = current.id;
+  if (publicationIssues(read(), posts).length) return;
   void (async () => {
     setLocked(true);
     try {
       await save();
       if (dirty) await save();
       status("발행 중…");
-      const result = await api<{ draft: Draft; workflowUrl: string }>(`/api/drafts/${draftId}/publish`, {
+      const result = await api<{ draft: Draft; workflowUrl: string; commit?: string }>(`/api/drafts/${current!.id}/publish`, {
         method: "POST",
         body: JSON.stringify({ version: current!.version }),
       });
       showDraft(result.draft);
+      deployment.start(result, result.draft.document.metadata.draft === true ? undefined : publicPath(result.draft.document));
       posts = null;
       notice(
         selectedCollection === "about"
-          ? "소개와 프로필을 발행했습니다. 소개 페이지에 반영되는 중입니다. "
-          : `${
-              selectedCollection === "projects" ? "프로젝트를" : contentLabels[selectedCollection] + "을"
-            } 발행했습니다. 사이트에 반영되는 중입니다. `
+          ? "소개와 프로필을 발행했습니다. "
+          : `${selectedCollection === "projects" ? "프로젝트를" : contentLabels[selectedCollection] + "을"} 발행했습니다. `
       );
       const link = document.createElement("a");
       link.href = result.workflowUrl;
@@ -1007,10 +1206,12 @@ dialog.addEventListener("close", () => {
       link.textContent = "배포 상태 확인";
       element("notice").append(link);
       setLibraryTab("post");
+      if (mobile()) setLibraryCollapsed(false);
       resetLibraryFilters();
       await refreshLibrary();
-      status("발행 완료 · 사이트 반영 대기");
+      status("발행 완료");
     } catch (error) {
+      if (error instanceof ApiError && error.status === 409) void refreshLibrary(true).catch(() => {});
       if (error instanceof ApiError && error.message === PIN_LIMIT_MESSAGE) window.alert(PIN_LIMIT_MESSAGE);
       throw error;
     } finally {
@@ -1022,14 +1223,22 @@ element("logout").addEventListener(
   "click",
   () =>
     void (async () => {
-      if (!manager.canLogout() || !(await leave())) return;
-      await api("/api/logout", { method: "POST" });
-      sessionStorage.removeItem(sessionKey);
-      if (apiBase) window.localStorage.removeItem(resumeKey);
-      sessionToken = "";
-      current = null;
-      dirty = false;
-      location.reload();
+      if (switching || !manager.canLogout()) return;
+      setSwitching(true);
+      try {
+        if (!(await leave())) return;
+        await api("/api/logout", { method: "POST" });
+        sessionStorage.removeItem(sessionKey);
+        sessionStorage.removeItem(recoveryKey);
+        deployment.close();
+        if (apiBase) window.localStorage.removeItem(resumeKey);
+        sessionToken = "";
+        current = null;
+        dirty = false;
+        location.reload();
+      } finally {
+        setSwitching(false);
+      }
     })().catch(report)
 );
 
@@ -1075,12 +1284,23 @@ async function start() {
     return;
   }
   if (apiBase) window.localStorage.setItem(resumeKey, "1");
+  const restoring = !!sessionStorage.getItem(recoveryKey);
+  if (restoring) element("workspace").inert = element("admin-nav").inert = true;
   element("workspace").hidden = false;
   element("admin-nav").hidden = false;
   element("logout").hidden = false;
   status("연결됨");
-  void manager.load();
-  await refreshLibrary().catch(report);
+  deployment.resume();
+  await Promise.all([manager.load(), refreshLibrary().catch(report)]);
+  if (restoring) {
+    try {
+      await recover();
+    } catch (error) {
+      report(error);
+    } finally {
+      element("workspace").inert = element("admin-nav").inert = false;
+    }
+  }
 }
 element("login-link").addEventListener("click", (event) => {
   if (!apiBase) return;

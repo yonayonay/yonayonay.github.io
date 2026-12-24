@@ -50,7 +50,12 @@ const settingFields: Record<"site" | "resources" | "privacy", SettingField[]> = 
     { path: "privacy.bodyKo", label: "개인정보 안내 한국어 본문", type: "textarea", max: 30000 },
   ],
 };
-export function siteManager(api: Api, leave: () => Promise<boolean>, selectContent: (kind: ContentCollection) => Promise<boolean>) {
+export function siteManager(
+  api: Api,
+  leave: () => Promise<boolean>,
+  selectContent: (kind: ContentCollection) => Promise<boolean>,
+  onDeploy?: (result: { commit?: string; workflowUrl: string }) => void
+) {
   const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   let settings: SiteSettings | null = null;
   let sha = "";
@@ -361,6 +366,7 @@ export function siteManager(api: Api, leave: () => Promise<boolean>, selectConte
     const content = next === "posts" || next === "books" || next === "projects" || next === "about";
     if (content && !(await selectContent(next === "posts" ? "blog" : next))) return;
     section = next;
+    el("nav-more").setAttribute("aria-expanded", "false");
     el("workspace").hidden = !content;
     el("settings-panel").hidden = content;
     el("category-manager").hidden = next !== "categories";
@@ -433,11 +439,12 @@ export function siteManager(api: Api, leave: () => Promise<boolean>, selectConte
           el<HTMLFieldSetElement>("settings-fields").disabled = true;
           el<HTMLButtonElement>("settings-save").disabled = true;
           message("설정을 저장하는 중입니다…");
-          const result = await api<SettingsSnapshot & { workflowUrl: string }>("/api/site-settings", {
+          const result = await api<SettingsSnapshot & { commit?: string; workflowUrl: string }>("/api/site-settings", {
             method: "PUT",
             body: JSON.stringify({ settings: validated, sha }),
           });
           apply(result);
+          onDeploy?.(result);
           message("설정을 저장했습니다. 블로그에 반영되기까지 잠시 걸릴 수 있습니다. ");
           const link = document.createElement("a");
           link.href = result.workflowUrl;

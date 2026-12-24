@@ -1,0 +1,131 @@
+import { test, expect } from "@playwright/test";
+
+async function login(page) {
+  await page.goto("/admin/");
+  await page.locator("#login-link").click();
+  await expect(page.locator("#new-post")).toBeEnabled();
+  await expect(page.locator("#draft-tab span")).toHaveText(/\d+/);
+}
+async function newArticle(page, name) {
+  await page.locator("#new-post").click();
+  await page.locator("#title").fill(name);
+  await page.locator("#description").fill("요약");
+  await page.locator("#source-tab").click();
+  await page.locator("#body").fill("원문 테스트");
+  await page.locator("#slug").fill(name);
+  await page.locator("#tags").fill("테스트");
+  await page.locator("#save").click();
+  await expect(page.locator("#save-status")).toHaveText("모든 변경사항 저장됨");
+}
+test("admin protects in-flight draft switches and recovers after a rejected publication", async ({ page }) => {
+  await login(page);
+  const count = await page.locator("#draft-tab span").innerText();
+  await page.locator("#new-post").click();
+  await page.locator("#post-tab").click();
+  await page.locator("#draft-tab").click();
+  await expect(page.locator("#draft-tab span")).toHaveText(count);
+  await newArticle(page, "switch-first");
+  await newArticle(page, "switch-second");
+  let release;
+  const pending = new Promise((resolve) => (release = resolve));
+  await page.route(
+    "**/api/drafts/*",
+    async (route) => {
+      await pending;
+      await route.continue();
+    },
+    { times: 1 }
+  );
+  await page.locator("#post-list button").filter({ hasText: "switch-first" }).click();
+  await expect(page.locator("#editor")).toHaveAttribute("inert", "");
+  await page.keyboard.type("lost edit");
+  release();
+  await expect(page.locator("#title")).toHaveValue("switch-first");
+  await page.route("**/publish", (route) => route.fulfill({ status: 409, json: { error: "같은 주소의 글이 있습니다." } }), { times: 1 });
+  await page.locator("#publish").click();
+  await page.locator("#publish-dialog [value=publish]").click();
+  await expect(page.locator("#notice")).toContainText("같은 주소");
+  await page.locator("#slug").fill("switch-corrected");
+  await expect(page.locator("#save-status")).toHaveText("모든 변경사항 저장됨");
+  await page.reload();
+  await page.locator("#post-list button").filter({ hasText: "switch-first" }).click();
+  await expect(page.locator("#slug")).toHaveValue("switch-corrected");
+});
+test("admin mobile validates required fields and restores unsaved edits across login", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await newArticle(page, "restore-session");
+  await expect(page.locator("#library")).toBeHidden();
+  await page.locator("#tags").fill("");
+  await page.locator("#publish").click();
+  await expect(page.locator("#publish-dialog [value=publish]")).toBeDisabled();
+  await page.locator("#publish-issues button").filter({ hasText: "태그" }).click();
+  await expect(page.locator("#tags")).toBeFocused();
+  await page.route("**/api/drafts/*", (route) => route.fulfill({ status: 401, json: { error: "로그인이 만료되었습니다." } }), { times: 1 });
+  await page.locator("#tags").fill("재로그인");
+  await page.locator("#body").fill("이 탭에 남겨 둔 마지막 문장");
+  await page.locator("#save").click();
+  await expect(page.locator("#session-alert")).toBeVisible();
+  await page.locator("#sign-in-again").click();
+  await expect(page.locator("#notice")).toContainText("복구했습니다");
+  await page.locator("#source-tab").click();
+  await expect(page.locator("#body")).toHaveValue("이 탭에 남겨 둔 마지막 문장");
+  await page.locator("#save").click();
+  await expect(page.locator("#save-status")).toHaveText("모든 변경사항 저장됨");
+  await page.reload();
+  await page.locator("#post-list button").filter({ hasText: "restore-session" }).click();
+  await page.locator("#source-tab").click();
+  await expect(page.locator("#body")).toHaveValue("이 탭에 남겨 둔 마지막 문장");
+});
+test("admin navigation and mobile save actions fit at small and desktop widths", async ({ page }) => {
+  await login(page);
+  for (const width of [320, 390, 768, 820, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    const more = page.locator("#nav-more");
+    if (await more.isVisible()) await more.click();
+    await expect(page.locator("#manage-site")).toBeInViewport();
+    await expect(page.locator("#manage-posts")).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (await more.isVisible()) await more.click();
+  }
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.locator("#new-post").click();
+  await page.locator("#source-tab").click();
+  await page.locator("#body").fill("가나다라\n".repeat(150));
+  await page.locator("#tags").scrollIntoViewIfNeeded();
+  await expect(page.locator("#save")).toBeInViewport();
+  await expect(page.locator("#publish")).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.locator("#save").click();
+  await expect(page.locator("#save-status")).toHaveText("모든 변경사항 저장됨");
+});
+
+test("admin separates moved and unpublished posts and prevents duplicate addresses", async ({ page }) => {
+  const base = { language: "en", title: "Moved", updated: "2026-12-07", version: 1 };
+  await page.route("**/api/drafts?collection=blog", (route) =>
+    route.fulfill({ json: { drafts: [{ ...base, id: "moved", sourcePath: "_posts/en/before.md", published: true }], trashedPaths: [] } })
+  );
+  await page.route("**/api/posts?collection=blog", (route) =>
+    route.fulfill({
+      json: {
+        posts: [
+          { ...base, path: "_posts/en/after.md", published: true, publicPath: "/blog/category/study-log/dev/already-used/" },
+          { ...base, title: "Hidden", path: "_posts/en/hidden.md", published: false },
+        ],
+      },
+    })
+  );
+  await login(page);
+  await expect(page.locator("#draft-tab span")).toHaveText("0");
+  await expect(page.locator("#post-tab span")).toHaveText("1");
+  await expect(page.locator("#unpublished-tab span")).toHaveText("1");
+  await expect(page.locator("#orphan-tab span")).toHaveText("1");
+  await page.locator("#orphan-tab").click();
+  await expect(page.locator("#post-list")).toContainText("원본 확인 필요");
+  await page.locator("#unpublished-tab").click();
+  await expect(page.locator("#post-list")).toContainText("Hidden");
+  await newArticle(page, "already-used");
+  await page.locator("#publish").click();
+  await expect(page.locator("#publish-issues")).toContainText("이미 사용 중");
+  await expect(page.locator("#publish-dialog [value=publish]")).toBeDisabled();
+});

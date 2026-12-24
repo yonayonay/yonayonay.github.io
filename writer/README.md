@@ -89,7 +89,13 @@ Never put the GitHub Client Secret or the session secret in a `PUBLIC_` variable
 Secrets, local database state, generated UI bundles, and test bundles are ignored by Git.
 `worker-configuration.d.ts` is also generated and ignored; `npm run writer:check` regenerates it before checking Worker types.
 
-The **초안** list contains new and unpublished documents. Publishing moves the entry to **발행됨**. Saved edits to a published document appear there with **미발행 변경 있음** until the changes are published or reverted.
+The **초안** list contains new private drafts. Opening a blank editor creates no row until a change is saved or an attachment is added. **발행 취소** lists repository entries marked as drafts, including those that were never public. **원본 확인** appears when a working copy points to a missing file. Check for moved paths and preserve the local edits before reconnecting it.
+
+Unsaved document text is kept in session storage in the current tab until a successful save, explicit discard, or logout. Sign in again in that tab to recover work. If the stored revision differs from D1, download the recovery copy before reopening the server version. Attachments remain in D1.
+
+The editor tracks the latest deployment in this tab by commit. It checks GitHub Actions and the live Pages revision, and only offers a retry for failed jobs. The server checks the current branch head again before retrying.
+
+Publishing moves the entry to **발행됨**. Saved edits to a published document appear there with **미발행 변경 있음** until the changes are published or reverted.
 
 Use **초안 휴지통으로** or **수정본 휴지통으로** to move a private working copy to **휴지통**. Its **복원** button restores the document and private attachments. A restored revision appears alongside its published original in **발행됨**.
 Trash requires migration `0002_draft_trash.sql` before deploying the updated Worker. Deletion/restoration require the current revision and CSRF, and are blocked during publication.

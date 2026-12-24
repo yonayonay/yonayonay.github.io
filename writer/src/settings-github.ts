@@ -94,5 +94,11 @@ export async function saveSiteSettings(env: Env, token: string, value: unknown, 
     method: "PATCH",
     body: JSON.stringify({ sha: commit.sha, force: false }),
   });
-  return { settings, sha: blob.sha, usage, workflowUrl: `https://github.com/${env.GITHUB_REPOSITORY}/actions?query=workflow%3A%22Deploy+site%22` };
+  return {
+    settings,
+    sha: blob.sha,
+    usage,
+    commit: commit.sha,
+    workflowUrl: `https://github.com/${env.GITHUB_REPOSITORY}/actions?query=workflow%3A%22Deploy+site%22`,
+  };
 }

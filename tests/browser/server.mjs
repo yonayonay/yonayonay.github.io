@@ -31,6 +31,9 @@ async function github(request) {
   const url = new URL(request.url);
   const data = request.method === "GET" ? null : await request.json();
   const json = (value, status = 200) => Response.json(value, { status });
+  if (url.pathname === "/.deployment-revision") return new Response(head);
+  if (url.pathname.endsWith("/actions/workflows/deploy.yml/runs"))
+    return json({ workflow_runs: [{ id: 42, head_sha: head, status: "completed", conclusion: "success" }] });
   if (url.hostname === "github.com" && url.pathname === "/login/oauth/access_token")
     return json({ access_token: "fixture-token", scope: "public_repo" });
   if (url.hostname !== "api.github.com") throw new Error("Unexpected external host");

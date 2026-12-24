@@ -1,4 +1,5 @@
-export type LibraryTab = "draft" | "post" | "trash";
+export const tabs = ["draft", "post", "unpublished", "trash", "orphan"] as const;
+export type LibraryTab = (typeof tabs)[number];
 
 export interface DraftSummary {
   id: string;
@@ -20,6 +21,8 @@ export interface PostSummary {
   language: string;
   published: boolean;
   pinned: boolean;
+  translationKey?: string;
+  publicPath?: string;
   contentHash: string;
 }
 
@@ -61,7 +64,10 @@ export function libraryEntries(tab: LibraryTab, drafts: DraftSummary[], posts: P
   for (const draft of drafts) {
     const source = draft.sourcePath ? sources.get(draft.sourcePath) : undefined;
     const orphan = Boolean(posts && draft.sourcePath && !source);
-    if (tab === "draft" && !orphan && (source?.published ?? draft.published)) continue;
+    if (tab !== "trash") {
+      const destination = !draft.sourcePath ? "draft" : orphan ? "orphan" : (source?.published ?? draft.published) ? "post" : "unpublished";
+      if (destination !== tab) continue;
+    }
     const date = new Date((tab === "trash" && draft.trashedAt) || draft.updated).toLocaleDateString("ko-KR");
     const state = !draft.sourcePath ? "초안" : draft.published && tab === "trash" ? "발행 글의 수정본" : orphan ? "원본 확인 필요" : "발행 취소";
     entries.push({
@@ -72,7 +78,7 @@ export function libraryEntries(tab: LibraryTab, drafts: DraftSummary[], posts: P
       detail: tab === "trash" ? `${state} · 삭제일 ${date}` : [draft.sourcePath && state, date].filter(Boolean).join(" · "),
     });
   }
-  if (tab === "draft") {
+  if (tab === "unpublished") {
     for (const post of posts ?? []) {
       if (!post.published && !byPath.has(post.path) && !trashedPaths.has(post.path))
         entries.push({ title: post.title, path: post.path, language: post.language, detail: "발행 취소" });

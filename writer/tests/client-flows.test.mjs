@@ -322,6 +322,14 @@ test("late draft-list responses cannot replace another collection's library", as
 test("publication locks the selected document before saving and reopening then cancelling cannot publish again", async () => {
   const ui = await setup();
   await ui.click("new-post");
+  ui.edit("title", "First title");
+  ui.edit("slug", "first-title");
+  ui.edit("tags", "tag");
+  ui.edit("description", "Summary");
+  await ui.click("save");
+  ui.drafts.get("draft-1").document.body = "Body";
+  document.querySelector("#post-list button").click();
+  await settle();
   ui.edit("title", "Updated title");
   const wait = ui.holdSave();
   await ui.click("publish");
@@ -536,6 +544,8 @@ test("adding another language retains the original book body, image positions an
   const ui = await setup();
   await ui.click("manage-books");
   await ui.click("new-post");
+  ui.edit("title", "Test");
+  await ui.click("save");
   const original = ui.drafts.get("draft-1");
   const originalBody =
     '## 한국어 기록\n\n![첫 사진](/assets/img/photo.png)\n\n중간 문단\n\n<img src="https://example.com/second.png" alt="두 번째 사진">';
@@ -587,6 +597,8 @@ test("about editing and preview omit removed fields while saves retain legacy me
 test("blog drafts save one child category path and keep its parent selection through language changes and reopening", async () => {
   const ui = await setup();
   await ui.click("new-post");
+  ui.edit("title", "Test");
+  await ui.click("save");
   assert.equal(ui.drafts.get("draft-1").document.category, "study-log/dev");
   const child = document.getElementById("category");
   assert.equal(document.getElementById("category-parent").value, "study-log");
@@ -607,6 +619,8 @@ test("blog drafts save one child category path and keep its parent selection thr
 test("unpublish confirmation resets on cancel, keeps the working copy and exposes republishing", async () => {
   const ui = await setup();
   await ui.click("new-post");
+  ui.edit("title", "Test");
+  await ui.click("save");
   const working = ui.drafts.get("draft-1");
   working.document.sourcePath = "_posts/en/study-log/dev/2026-01-01-existing.md";
   working.document.sourceSha = "fixture";
@@ -633,6 +647,8 @@ test("attachment management protects used covers and deletes unused images only 
   const ui = await setup();
   await ui.click("manage-books");
   await ui.click("new-post");
+  ui.edit("title", "Test");
+  await ui.click("save");
   const file = {
     id: "12345678-1234-1234-1234-123456789012",
     url: "/api/media/12345678-1234-1234-1234-123456789012",

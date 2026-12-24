@@ -982,3 +982,219 @@ dialog::backdrop {
   flex: 1;
   min-width: 140px;
 }
+
+#nav-extra {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: 1;
+}
+#nav-extra .admin-nav-group {
+  position: relative;
+}
+#nav-extra .admin-nav-group::before {
+  content: "";
+  position: absolute;
+  left: -0.5rem;
+  top: 15px;
+  height: 14px;
+  border-left: 1px solid var(--line);
+}
+#nav-more,
+#mobile-status,
+#mobile-list {
+  display: none;
+}
+.library-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+.library-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  min-height: 38px;
+  white-space: nowrap;
+}
+.library-tabs span {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+}
+#orphan-tab {
+  grid-column: 1 / -1;
+}
+#library-note {
+  font-size: 0.82rem;
+  margin: 0;
+  word-break: keep-all;
+}
+.editor-actions > div:nth-child(2) {
+  margin-left: auto;
+}
+.admin-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.65rem var(--admin-gutter);
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.88rem;
+  word-break: keep-all;
+}
+.admin-alert :is(a, button) {
+  font-size: inherit;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+#publish-summary {
+  white-space: pre-line;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#publish-url {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+#publish-issues {
+  display: grid;
+  gap: 0.35rem;
+}
+#publish-issues button {
+  text-align: left;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+#publish-dialog {
+  max-height: 90dvh;
+  overflow: auto;
+}
+#logout {
+  white-space: nowrap;
+}
+#editor[aria-busy="true"] {
+  opacity: 0.65;
+  cursor: wait;
+}
+@media (max-width: 1040px) {
+  .admin-nav {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 0 0.35rem;
+  }
+  #nav-more {
+    display: block;
+    margin-left: auto;
+  }
+  #nav-extra {
+    display: none;
+    flex: 1 0 100%;
+    padding: 0.5rem 0 0.8rem;
+    border-top: 1px solid var(--line);
+    gap: 0;
+  }
+  #nav-more[aria-expanded="true"] + #nav-extra {
+    display: grid;
+  }
+  #nav-extra .admin-nav-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #nav-extra .admin-nav-group::before {
+    display: none;
+  }
+  #nav-extra :is(button, a) {
+    text-align: left;
+    margin: 0;
+    padding: 0.6rem;
+  }
+  #admin-nav:has(#nav-extra button[aria-pressed="true"]) #nav-more {
+    color: var(--accent);
+    box-shadow: inset 0 -2px var(--accent);
+  }
+}
+@media (max-width: 800px) {
+  .writer-header {
+    gap: 0.5rem;
+  }
+  .writer-header:has(+ main #workspace:not([hidden]) #editor:not([hidden])) #save-status {
+    display: none;
+  }
+  .header-actions {
+    gap: 0.35rem;
+  }
+  .admin-nav {
+    padding-inline: 0.65rem;
+  }
+  .admin-nav > .admin-nav-group {
+    gap: 0;
+  }
+  .admin-nav button {
+    font-size: 0.85rem;
+  }
+  .editor-actions {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .editor-actions > div:nth-child(2) {
+    gap: 0;
+  }
+  .editor-actions button:not(.primary) {
+    font-size: 0.8rem;
+  }
+  .writing-area:has(#editor:not([hidden])) {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+  }
+  .editor-actions .save-actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    gap: 0.35rem;
+    align-items: center;
+    flex-wrap: nowrap;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+  }
+  .save-actions button {
+    white-space: nowrap;
+    min-height: 44px;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.85rem;
+  }
+  #mobile-status {
+    display: block;
+    margin-right: auto;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    max-height: 3.4em;
+    overflow: auto;
+  }
+  #workspace:not([data-collection="about"]) #mobile-list {
+    display: block;
+  }
+  #editor :is(input, select, textarea, [contenteditable]) {
+    scroll-margin-block: 5rem 7rem;
+  }
+  .library-tabs {
+    gap: 0.25rem;
+  }
+  .library-tabs button {
+    min-height: 42px;
+  }
+  .library {
+    gap: 0.45rem;
+    padding-block: 0.875rem;
+  }
+  #publish-dialog {
+    padding: 1.15rem;
+  }
+}

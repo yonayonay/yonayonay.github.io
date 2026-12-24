@@ -12,10 +12,12 @@ import {
   contentImages,
   editableDocument,
   documentLanguage,
+  documentTranslationKey,
   documentContent,
   type Draft,
   type PostDocument,
 } from "./model";
+import { publicPath } from "./publication";
 import { getSiteSettings, saveSiteSettings } from "./settings-github";
 import { IMAGE_LIMIT } from "./media-limits";
 import { MEDIA_CHUNK_SIZE, readMedia } from "./media-storage";
@@ -227,6 +229,49 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (path === "/api/session" && request.method === "GET")
     return json({ csrf: user.csrf, siteUrl: env.SITE_URL, repository: env.GITHUB_REPOSITORY, branch: env.GITHUB_BRANCH });
+  const deployment = path.match(/^\/api\/deployment\/([a-f0-9]{40})$/);
+  if (deployment && (request.method === "GET" || request.method === "POST")) {
+    const sha = deployment[1];
+    const root = "/repos/" + env.GITHUB_REPOSITORY;
+    const data = await github<{ workflow_runs: { id: number; head_sha: string; status: string; conclusion: string | null }[] }>(
+      user.token,
+      root + "/actions/workflows/deploy.yml/runs?event=push&head_sha=" + sha + "&per_page=5"
+    );
+    const run = data.workflow_runs.find((r) => r.head_sha === sha);
+    if (request.method === "POST") {
+      const data = await input(request);
+      if (!run || run.id !== data.runId || run.status !== "completed" || run.conclusion !== "failure")
+        throw new HttpError(409, "이미 처리된 배포입니다. 상태를 다시 확인해 주세요.");
+      const head = await github<{ object: { sha: string } }>(user.token, root + "/git/ref/heads/" + env.GITHUB_BRANCH);
+      if (head.object.sha !== sha) throw new HttpError(409, "더 최근에 저장된 변경이 있어 이전 버전은 다시 배포할 수 없습니다.");
+      await github(user.token, root + "/actions/runs/" + run.id + "/rerun-failed-jobs", { method: "POST", body: "{}" });
+      return json({ state: "queued" });
+    }
+    if (!run) return json({ state: "queued" });
+    const link = "https://github.com/" + env.GITHUB_REPOSITORY + "/actions/runs/" + run.id;
+    if (run.status !== "completed") return json({ state: run.status === "queued" ? "queued" : "building", run: link });
+    if (run.conclusion !== "success") {
+      const jobs = await github<{ jobs: { name: string; conclusion: string }[] }>(user.token, root + "/actions/runs/" + run.id + "/jobs");
+      return json({
+        state: "failed",
+        run: link,
+        runId: run.conclusion === "failure" ? run.id : undefined,
+        reason: jobs.jobs.find((job) => job.conclusion === "failure")?.name ?? run.conclusion,
+      });
+    }
+    const response = await fetch(env.SITE_URL + "/.deployment-revision?check=" + Date.now(), {
+      signal: AbortSignal.timeout(8000),
+      redirect: "manual",
+    });
+    if (!response.ok) return json({ state: "publishing", run: link });
+    const live = (await response.text()).trim();
+    if (live === sha) return json({ state: "live", run: link });
+    if (/^[a-f0-9]{40}$/.test(live)) {
+      const comparison = await github<{ status: string }>(user.token, root + "/compare/" + sha + "..." + live + "?per_page=1");
+      if (comparison.status === "ahead") return json({ state: "superseded", run: link });
+    }
+    return json({ state: "publishing", run: link });
+  }
   if (path === "/api/site-settings" && request.method === "GET") return json(await getSiteSettings(env, user.token));
   if (path === "/api/site-settings" && request.method === "PUT") {
     const data = await input(request);
@@ -244,6 +289,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     const files = repo.files.filter((file) => file.type === "blob" && isContentPath(file.path) && pathCollection(file.path) === collection);
     const posts = (await readDocuments(env, user.token, repo, files)).map((doc) => ({
       path: doc.sourcePath,
+      publicPath: publicPath(doc),
+      translationKey: documentTranslationKey(doc),
       sha: doc.sourceSha,
       title: doc.title,
       contentHash: contentHash(doc),
@@ -314,10 +361,17 @@ async function route(request: Request, env: Env): Promise<Response> {
     const data = await input(request);
     const doc = validateDocument(data.document);
     if (doc.sourcePath) throw new HttpError(400, "기존 글은 글 목록에서 불러와 주세요.");
-    const id = crypto.randomUUID();
-    const updated = new Date().toISOString();
-    await env.DB.prepare("INSERT INTO drafts (id, document, updated) VALUES (?, ?, ?)").bind(id, JSON.stringify(doc), updated).run();
-    return json({ id, document: doc, version: 1, updated }, 201);
+    // Retrying a first save after losing the response must not create another copy.
+    const id = typeof data.clientId === "string" ? data.clientId : crypto.randomUUID();
+    validId(id);
+    const serialized = JSON.stringify(doc);
+    const created = await env.DB.prepare("INSERT INTO drafts (id, document, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING RETURNING *")
+      .bind(id, serialized, new Date().toISOString())
+      .first<DraftRow>();
+    if (created) return json({ id, document: doc, version: created.version, updated: created.updated }, 201);
+    const existing = await getDraft(env, id);
+    if (existing.document !== serialized) throw new HttpError(409, "이미 저장된 초안이 있습니다. 내용을 내려받고 목록에서 다시 열어 주세요.");
+    return json({ id, document: doc, version: existing.version, updated: existing.updated });
   }
   const match = path.match(/^\/api\/drafts\/([^/]+)(?:\/(publish|unpublish|media|restore)(?:\/([a-f0-9-]{36}))?)?$/);
   if (match) {
@@ -367,7 +421,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         throw new HttpError(400, "기존 글의 날짜와 주소는 저장소에서 변경해 주세요.");
       const updated = new Date().toISOString();
       const result = await env.DB.prepare(
-        "UPDATE drafts SET document = ?, updated = ?, version = version + 1 WHERE id = ? AND version = ? AND publishing <= ? RETURNING *"
+        "UPDATE drafts SET document = ?, updated = ?, version = version + 1 WHERE id = ? AND version = ? AND deleted_at IS NULL AND publishing <= ? RETURNING *"
       )
         .bind(JSON.stringify(doc), updated, id, Number(data.version), Date.now())
         .first<DraftRow>();
@@ -443,7 +497,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     if ((action === "publish" || action === "unpublish") && request.method === "POST") {
       const data = await input(request);
-      const locked = await env.DB.prepare("UPDATE drafts SET publishing = ? WHERE id = ? AND version = ? AND publishing <= ? RETURNING *")
+      const locked = await env.DB.prepare(
+        "UPDATE drafts SET publishing = ? WHERE id = ? AND version = ? AND deleted_at IS NULL AND publishing <= ? RETURNING *"
+      )
         .bind(Date.now() + 600_000, id, Number(data.version), Date.now())
         .first<DraftRow>();
       if (!locked) throw new HttpError(409, "초안이 변경되었거나 이미 발행 중입니다. 초안을 다시 열어 주세요.");

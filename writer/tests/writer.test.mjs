@@ -87,6 +87,10 @@ before(async () => {
         calls.push({ path: url.pathname, method: request.method, data });
         const json = (value, status = 200) => Response.json(value, { status });
         if (url.pathname === "/login/oauth/access_token") return json({ access_token: "test-github-token", scope: "public_repo" });
+        if (url.pathname.endsWith("/actions/workflows/deploy.yml/runs"))
+          return json({ workflow_runs: [{ id: 91, head_sha: url.searchParams.get("head_sha"), status: "completed", conclusion: "failure" }] });
+        if (url.pathname.endsWith("/actions/runs/91/jobs")) return json({ jobs: [{ name: "verify", conclusion: "failure" }] });
+        if (url.pathname.endsWith("/actions/runs/91/rerun-failed-jobs")) return json({}, 201);
         if (url.pathname === "/user") return json({ id: ownerId, login: "yonayonay" });
         if (url.pathname.endsWith("/git/ref/heads/main")) return json({ object: { sha: "b".repeat(40) } });
         if (url.pathname.endsWith(`/git/commits/${"b".repeat(40)}`)) return json({ tree: { sha: "c".repeat(40) } });
@@ -229,6 +233,28 @@ async function create(doc = document()) {
   return response.json();
 }
 
+test("first save retries are idempotent and never overwrite newer input", async () => {
+  const clientId = crypto.randomUUID();
+  const save = (title) => request("/api/drafts", { method: "POST", data: { clientId, document: document({ title, slug: "first-save" }) } });
+  const first = await save("First save");
+  assert.equal(first.status, 201);
+  assert.equal((await first.json()).id, clientId);
+  assert.equal((await save("First save")).status, 200);
+  assert.equal((await save("New text")).status, 409);
+  assert.equal((await (await request("/api/drafts/" + clientId)).json()).document.title, "First save");
+});
+test("only the failed deployment of the current main revision can be retried", async () => {
+  const path = "/api/deployment/" + "b".repeat(40);
+  const view = await (await request(path)).json();
+  assert.equal(view.state, "failed");
+  assert.equal(view.reason, "verify");
+  const options = { method: "POST", data: { runId: 91 } };
+  assert.equal((await request(path, { ...options, headers: { "X-CSRF-Token": "invalid" } })).status, 403);
+  assert.equal((await request(path, { ...options, data: { runId: 92 } })).status, 409);
+  assert.equal((await request("/api/deployment/" + "a".repeat(40), options)).status, 409);
+  assert.equal((await (await request(path, options)).json()).state, "queued");
+  assert.equal(calls.filter((call) => call.path.endsWith("rerun-failed-jobs")).length, 1);
+});
 test("only five published blog notices share slots across languages; existing pins and ordinary posts can still publish", async () => {
   for (let n = 0; n < 5; n++) {
     const path = `_posts/en/study-log/dev/2026-01-01-notice-${n}.md`;

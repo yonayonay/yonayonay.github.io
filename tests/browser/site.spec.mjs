@@ -382,6 +382,7 @@ test("admin can collapse and restore the content list on desktop and mobile", as
   await expect(library).toBeHidden();
   await toggle.click();
   await expect(page.locator("#search")).toHaveValue("독서");
+  await page.locator("#nav-more").click();
   await page.locator("#manage-categories").click();
   await expect(toggle).toBeHidden();
 });
@@ -391,6 +392,7 @@ test("admin offers separate English and Korean SEO descriptions without changing
   await page.goto("/admin/");
   await page.getByRole("link", { name: "GitHub로 로그인" }).click();
   await expect(page.locator("#workspace")).toBeVisible();
+  await page.locator("#nav-more").click();
   await page.locator("#manage-description").click();
   await expect(page.locator("#seo-description-en")).toHaveValue(/Development learning notes/);
   await expect(page.locator("#seo-description-ko")).toHaveValue(/개발 학습 기록/);
@@ -541,6 +543,8 @@ test("real Worker/D1 login, save, publish, unpublish, republish and logout", asy
   await page.locator("#publish-dialog button[value=publish]").click();
   await expect(page.locator("#save-status")).toContainText("발행 완료");
   const published = await (await request.get("http://127.0.0.1:8789/test/state")).json();
+  await expect(page.locator("#deployment-message")).toContainText("사이트 반영 완료");
+  await expect(page.locator("#deployment-open")).toHaveAttribute("href", /blog\/category\/.+\/browser-smoke\//);
   expect(published.publications).toBe(1);
   expect(published.posts).toHaveLength(1);
   expect(published.posts[0].content).toContain('data-image-pair="true"');
@@ -596,7 +600,7 @@ test("real Worker/D1 login, save, publish, unpublish, republish and logout", asy
   await page.locator("#unpublish").click();
   await page.locator("#unpublish-dialog button[value=unpublish]").click();
   await expect(page.locator("#publish")).toHaveText("다시 발행");
-  await expect(page.locator("#draft-tab")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#unpublished-tab")).toHaveAttribute("aria-pressed", "true");
   await expect(article).toContainText("발행 취소");
   const hidden = await (await request.get("http://127.0.0.1:8789/test/state")).json();
   expect(hidden.posts[0].content).toContain("draft: true");
@@ -612,7 +616,8 @@ test("real Worker/D1 login, save, publish, unpublish, republish and logout", asy
   await expect(page.locator("#post-list")).toContainText("조건에 맞는 항목이 없습니다");
   await page.locator("#trash-tab").click();
   await removed.getByRole("button", { name: "브라우저 복구 검증 복원" }).click();
-  await expect(page.locator("#draft-tab")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#unpublished-tab")).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#mobile-list").click();
   await expect(article).toContainText("발행 취소");
   await page.locator("#publish").click();
   await page.locator("#publish-dialog button[value=publish]").click();
