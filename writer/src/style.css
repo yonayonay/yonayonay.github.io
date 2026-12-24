@@ -1117,7 +1117,8 @@ dialog::backdrop {
   color: var(--accent);
   background: var(--accent-soft);
 }
-#publish-dialog {
+#publish-dialog,
+#unpublish-dialog {
   max-height: 90dvh;
   overflow: auto;
 }
@@ -1241,23 +1242,35 @@ dialog::backdrop {
     gap: 0.45rem;
     padding-block: 0.875rem;
   }
-  #publish-dialog {
+  #publish-dialog,
+  #unpublish-dialog {
     padding: 1.15rem;
   }
 }
+#unpublish-dialog,
+#publish-heading {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 360px) {
+  #publish-heading,
+  #unpublish-heading {
+    font-size: 1.15rem;
+  }
+}
 @media (max-height: 780px) {
-  #publish-dialog:has(#schedule-toggle:checked) {
+  #publish-dialog {
     padding: 0.9rem;
     max-height: 96dvh;
     line-height: 1.45;
   }
-  #publish-dialog:has(#schedule-toggle:checked) .eyebrow {
+  #publish-dialog .eyebrow {
     display: none;
   }
-  #publish-dialog:has(#schedule-toggle:checked) :is(h2, p) {
+  #publish-dialog :is(h2, p) {
     margin-block: 0.5rem;
   }
-  #publish-dialog:has(#schedule-toggle:checked) #schedule-fields p {
+  #publish-dialog #schedule-fields p {
     margin: 0;
   }
 }
@@ -1292,12 +1305,16 @@ dialog::backdrop {
   margin: 0;
   word-break: keep-all;
 }
-#schedule-target {
+#schedule-target,
+#unpublish-target {
+  background: var(--surface-muted);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  padding: 0.7rem 0.9rem;
   white-space: pre-line;
   overflow-wrap: anywhere;
   color: var(--text);
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 0.5rem;
+  word-break: keep-all;
 }
 #schedule-time {
   min-width: 0;
@@ -1310,7 +1327,8 @@ dialog::backdrop {
 #schedule-message {
   flex: 1 1 14rem;
 }
-#publish-dialog .dialog-actions {
+#publish-dialog .dialog-actions,
+#unpublish-dialog .dialog-actions {
   flex-wrap: wrap;
   margin-top: 1rem;
 }

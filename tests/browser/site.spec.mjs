@@ -648,7 +648,7 @@ test("real Worker/D1 login, save, publish, unpublish, republish and logout", asy
   expect((await request.get("http://127.0.0.1:8789/api/drafts")).status()).toBe(401);
 });
 
-test("linked notices pin and unpin together without publishing private translation edits", async ({ page, request }) => {
+test("linked notices publish saved revisions only after the joint confirmation", async ({ page, request }) => {
   await page.setViewportSize({ width: 1366, height: 840 });
   await page.goto("/admin/");
   await page.locator("#login-link").click();
@@ -689,19 +689,27 @@ test("linked notices pin and unpin together without publishing private translati
   await open("한영 공지 연동");
   await pin.click();
   await expect(pin).toBeChecked();
+  await page.locator("#publish").click();
+  await expect(page.locator("#publish-summary")).toContainText("영어 번역본도 공지로 고정");
+  await expect(page.locator("#schedule-target")).toContainText("미발행 수정본");
+  await expect(page.locator("#schedule-target")).toContainText("Paired notice");
+  await page.locator("#publish-dialog [value=cancel]").click();
+  expect((await state()).posts.find((post) => post.path.endsWith("-paired-notice.md") && post.path.startsWith("_posts/en/")).content).toBe(
+    originalEnglish
+  );
   await publish("영어 번역본도 공지로 고정");
   const pinned = await state();
   expect(pinned.publications).toBe(start + 3);
   const pair = pinned.posts.filter((post) => post.path.endsWith("-paired-notice.md"));
   expect(pair).toHaveLength(2);
   for (const post of pair) expect(post.content).toMatch(/^pinned: true$/m);
-  expect(pair.find((post) => post.path.startsWith("_posts/en/")).content.replace(/^pinned: true\n/m, "")).toBe(originalEnglish);
-  expect(JSON.stringify(pinned.posts)).not.toContain("Private English edit");
+  expect(pair.find((post) => post.path.startsWith("_posts/en/")).content).toContain("Private English edit");
+  expect(pair.find((post) => post.path.startsWith("_posts/ko/")).content).not.toContain("Private English edit");
   await page.setViewportSize({ width: 390, height: 844 });
   await open("Paired notice");
   await expect(pin).toBeChecked();
   await page.locator("#source-tab").click();
-  await expect(page.locator("#body")).toHaveValue("Private English edit");
+  await expect(page.locator("#body")).toHaveValue(/^Private English edit\s*$/);
   await pin.uncheck();
   await publish("한국어 번역본의 공지 고정도 해제");
   const unpinned = await state();
@@ -709,4 +717,90 @@ test("linked notices pin and unpin together without publishing private translati
   for (const post of unpinned.posts.filter((post) => post.path.endsWith("-paired-notice.md"))) expect(post.content).not.toMatch(/^pinned: true$/m);
   await open("한영 공지 연동");
   await expect(pin).not.toBeChecked();
+});
+
+test("joint immediate publication, withdrawal and republishing keep the two languages and their private edits separate", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 840 });
+  await page.goto("/admin/");
+  await page.locator("#login-link").click();
+  const state = async () => (await request.get("http://127.0.0.1:8789/test/state")).json();
+  const start = (await state()).publications;
+  const pair = async (n) => {
+    const result = await state();
+    expect(result.publications).toBe(start + n);
+    const posts = result.posts.filter((post) => post.path.endsWith("-joint-immediate.md"));
+    expect(posts).toHaveLength(2);
+    return posts;
+  };
+  const names = { en: "Two versions", ko: "두 가지 언어" };
+  const item = (lang) => page.locator("#post-list button").filter({ hasText: names[lang] });
+  const save = async () => {
+    await page.locator("#save").click();
+    await expect(page.locator("#save-status")).toHaveText("모든 변경사항 저장됨");
+  };
+  const open = async (lang) => {
+    if (!(await page.locator("#library").isVisible())) await page.locator("#mobile-list").click();
+    await item(lang).click();
+    await expect(page.locator("#title")).toHaveValue(names[lang]);
+  };
+  for (const lang of ["ko", "en"]) {
+    await page.locator("#new-post").click();
+    await page.locator("#content-language").selectOption(lang);
+    await page.locator("#title").fill(names[lang]);
+    await page.locator("#title").blur();
+    await page.locator("#slug").fill("joint-immediate");
+    await page.locator("#source-tab").click();
+    await page.locator("#body").fill("Published text " + lang);
+    await save();
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.locator("#publish").click();
+  await expect(page.locator("#schedule-target")).toContainText(names.ko);
+  await page.locator("#schedule-toggle").check();
+  await expect(page.locator("#publish-heading")).toContainText("예약");
+  await page.locator("#schedule-toggle").uncheck();
+  await page.getByRole("button", { name: "두 글 발행하기" }).click();
+  await expect(page.locator("#save-status")).toHaveText("발행 완료");
+  const published = await pair(1);
+  for (const post of published) expect(post.content).toContain("Published text " + post.path.split("/")[1]);
+  for (const lang of ["en", "ko"]) {
+    await open(lang);
+    await page.locator("#source-tab").click();
+    await page.locator("#body").fill("Private changes " + lang);
+    await save();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#unpublish").click();
+  for (const name of Object.values(names)) await expect(page.locator("#unpublish-target")).toContainText(name);
+  await accessible(page);
+  await page.locator("#unpublish-dialog button[value=cancel]").click();
+  await pair(1);
+  await page.locator("#unpublish").click();
+  await page.getByRole("button", { name: "두 글 발행 취소" }).click();
+  await expect(page.locator("#save-status")).toHaveText("발행 취소 완료");
+  const hidden = await pair(2);
+  for (const post of hidden) {
+    expect(post.content).toMatch(/^draft: true$/m);
+    expect(post.content).toContain("Published text " + post.path.split("/")[1]);
+    expect(post.content).not.toContain("Private changes");
+  }
+  for (const lang of ["ko", "en"]) {
+    await open(lang);
+    await page.locator("#source-tab").click();
+    await expect(page.locator("#body")).toHaveValue("Private changes " + lang);
+  }
+  await page.setViewportSize({ width: 1366, height: 840 });
+  await page.locator("#publish").click();
+  await expect(page.locator("#schedule-target")).toContainText("발행 취소한 글");
+  await page.getByRole("button", { name: "두 글 발행하기" }).click();
+  await expect(page.locator("#save-status")).toHaveText("발행 완료");
+  const restored = await pair(3);
+  for (const post of restored) {
+    expect(post.content).not.toMatch(/^draft: true$/m);
+    expect(post.content).toContain("Private changes " + post.path.split("/")[1]);
+    expect(published.some((p) => p.path === post.path)).toBe(true);
+  }
 });

@@ -1,4 +1,4 @@
-import { confirmedPeer, schedulePreview } from "./schedule-preview";
+import { confirmedPeer, publicationPreview } from "./publication-preview";
 import {
   type ScheduleRow,
   validateDue,
@@ -14,7 +14,17 @@ import type { PublicationSchedule } from "./model";
 import { youtubePlayerOrigin } from "../../shared/youtube.mjs";
 import type { DraftSummary } from "./library";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { boundedBody, github, publishPost, unpublishPost, readPost, repositoryTree, readDocuments, type MediaFile } from "./github";
+import {
+  boundedBody,
+  github,
+  publishPost,
+  unpublishPost,
+  readPost,
+  repositoryTree,
+  readDocuments,
+  type BlogSnapshot,
+  type MediaFile,
+} from "./github";
 import {
   HttpError,
   validateDocument,
@@ -388,12 +398,15 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (existing.document !== serialized) throw new HttpError(409, "이미 저장된 초안이 있습니다. 내용을 내려받고 목록에서 다시 열어 주세요.");
     return json({ id, document: doc, version: existing.version, updated: existing.updated });
   }
-  const match = path.match(/^\/api\/drafts\/([^/]+)(?:\/(publish|unpublish|media|restore|schedule)(?:\/([a-f0-9-]{36}))?)?$/);
+  const match = path.match(/^\/api\/drafts\/([^/]+)(?:\/(publish|unpublish|media|restore|schedule|publication-preview)(?:\/([a-f0-9-]{36}))?)?$/);
   if (match) {
     const [, id, action, mediaId] = match;
     if (mediaId && action !== "media") throw new HttpError(404, "요청한 기능을 찾을 수 없습니다.");
     const row = await getDraft(env, id, action === "restore");
-    if (action === "schedule" && request.method === "GET") return json((await schedulePreview(env, user.token, row)).preview);
+    if ((action === "schedule" || action === "publication-preview") && request.method === "GET")
+      return json(
+        (await publicationPreview(env, user.token, row, action === "publication-preview" && url.searchParams.get("action") === "unpublish")).preview
+      );
     if (action === "schedule" && (request.method === "POST" || request.method === "DELETE")) {
       const data = await input(request);
       if (row.version !== data.version) throw new HttpError(409, "초안이 변경되었습니다. 다시 열어 주세요.");
@@ -401,7 +414,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         const due = Number(data.due);
         validateDue(due);
         if (row.state === "pending" || row.state === "running") throw new HttpError(409, "이미 예약된 글입니다. 목록에서 확인해 주세요.");
-        const peer = await confirmedPeer(env, user.token, row, data.peer);
+        const { peer } = await confirmedPeer(env, user.token, row, data.peer);
         await enqueue(env, row, due, user.token, seal, peer);
       } else await cancelSchedule(env, id, row.version, Number(data.due));
       return json(draft(await getDraft(env, id)));
@@ -529,7 +542,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     if ((action === "publish" || action === "unpublish") && request.method === "POST") {
       const data = await input(request);
-      return json(await publishDraft(env, id, Number(data.version), user.token, action));
+      if (row.version !== data.version || row.publishing > Date.now())
+        throw new HttpError(409, "초안이 변경되었거나 이미 발행 중입니다. 초안을 다시 열어 주세요.");
+      const pair =
+        documentCollection(JSON.parse(row.document)) === "blog"
+          ? await confirmedPeer(env, user.token, row, data.peer, action === "unpublish")
+          : undefined;
+      return json(await publishDraft(env, id, row.version, user.token, action, pair?.peer, pair?.snapshot));
     }
   }
   const mediaMatch = path.match(/^\/api\/media\/([a-f0-9-]{36})$/);
@@ -559,7 +578,15 @@ async function publicationInput(env: Env, row: ScheduleRow, unpublish = false) {
   return { doc, media: referenced };
 }
 
-async function publishDraft(env: Env, id: string, version: number, token: string, action: "publish" | "unpublish" | "scheduled", peer?: ScheduleRow) {
+async function publishDraft(
+  env: Env,
+  id: string,
+  version: number,
+  token: string,
+  action: "publish" | "unpublish" | "scheduled",
+  peer?: ScheduleRow,
+  snapshot?: BlogSnapshot
+) {
   const now = Date.now();
   const lease = now + 600_000;
   const guard =
@@ -586,16 +613,19 @@ async function publishDraft(env: Env, id: string, version: number, token: string
       )
     );
     const { doc, media } = inputs[0];
-    const result = action === "unpublish" ? await unpublishPost(env, token, doc) : await publishPost(env, token, doc, media, inputs[1]);
+    const result =
+      action === "unpublish"
+        ? await unpublishPost(env, token, doc, inputs[1]?.doc, snapshot)
+        : await publishPost(env, token, doc, media, inputs[1], snapshot);
     const documents = [result.document];
-    if ("translation" in result && result.translation) documents.push(result.translation);
+    if (result.translation) documents.push(result.translation);
     const updated = new Date().toISOString();
     const writes = members.map((member, index) =>
       env.DB.prepare(
         "UPDATE drafts SET document = ?, updated = ?, version = version + 1, publishing = 0 WHERE id = ? AND version = ? AND publishing = ? RETURNING *"
       ).bind(JSON.stringify(documents[index]), updated, member.id, member.version, lease)
     );
-    if ("pairedPin" in result && result.pairedPin) {
+    if (result.pairedPin) {
       const { path, previousSha, sha, pinned } = result.pairedPin;
       // Preserve the other editor's body, attachments and private metadata. Scheduled
       // snapshots are immutable and reconcile pin-only revisions when they run.

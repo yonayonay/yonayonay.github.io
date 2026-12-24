@@ -1,4 +1,4 @@
-import { scheduleControls } from "./schedule-ui";
+import { publicationControls } from "./schedule-ui";
 import {
   MAX_PINNED_POSTS,
   PIN_LIMIT_MESSAGE,
@@ -9,7 +9,7 @@ import {
   profileMetadata,
   renderPost,
   type Draft,
-  type SchedulePreview,
+  type PublicationPreview,
   type PostDocument,
   type ContentCollection,
 } from "./model";
@@ -29,15 +29,17 @@ import "./style.css";
 import editor from "./editor.html?raw";
 
 if (!document.getElementById("workspace")) document.body.insertAdjacentHTML("afterbegin", editor);
-const { chosenTime, resetScheduleOptions, scheduleLabel, showSchedule, schedulePlan } = scheduleControls(async () => {
-  await save();
-  if (dirty) await save();
-  if (!current || dirty || !current.version) throw new Error("초안 저장 후 다시 시도해 주세요.");
-  const { id, version } = current;
-  const plan = await api<SchedulePreview>(`/api/drafts/${id}/schedule`);
-  if (current?.id !== id || current.version !== version || plan.version !== version) throw new Error("초안이 변경되었습니다. 다시 열어 주세요.");
-  return plan;
-});
+const { chosenTime, resetScheduleOptions, scheduleLabel, showSchedule, publishPlan, resetUnpublish, unpublishPlan } = publicationControls(
+  async (action) => {
+    await save();
+    if (dirty) await save();
+    if (!current || dirty || !current.version) throw new Error("초안 저장 후 다시 시도해 주세요.");
+    const { id, version } = current;
+    const plan = await api<PublicationPreview>(`/api/drafts/${id}/publication-preview?action=${action}`);
+    if (current?.id !== id || current.version !== version || plan.version !== version) throw new Error("초안이 변경되었습니다. 다시 열어 주세요.");
+    return plan;
+  }
+);
 const library = element("library");
 const libraryToggle = element<HTMLButtonElement>("library-toggle");
 const libraryPreference = "writer.library-collapsed";
@@ -1038,7 +1040,7 @@ element("add-translation").addEventListener(
         notice(
           selectedCollection === "projects"
             ? `${locale} 프로젝트 초안을 만들었습니다. 제목과 한 줄 설명을 번역한 뒤 발행하세요.`
-            : `${locale} 번역 초안을 만들었습니다. 원문 본문과 이미지를 가져왔습니다. 제목·요약·본문을 번역한 뒤 별도로 발행하세요.`
+            : `${locale} 번역 초안을 만들었습니다. 원문 본문과 이미지를 가져왔습니다. 제목·요약·본문을 번역한 뒤 발행하세요.`
         );
       } finally {
         setSwitching(false);
@@ -1168,6 +1170,9 @@ body.addEventListener("drop", (event) => {
     void attach(Array.from(event.dataTransfer.files)).catch(report);
   }
 });
+function confirmedTranslation(plan?: PublicationPreview) {
+  return plan?.peer && { id: plan.peer.id, version: plan.peer.version };
+}
 const dialog = element<HTMLDialogElement>("publish-dialog");
 const deleteDialog = element<HTMLDialogElement>("delete-dialog");
 const unpublishDialog = element<HTMLDialogElement>("unpublish-dialog");
@@ -1175,27 +1180,31 @@ let pendingUnpublishId: string | null = null;
 element("unpublish").addEventListener("click", () => {
   if (!current?.document.sourcePath || locked || switching || selectedCollection === "about") return;
   pendingUnpublishId = current.id;
+  void resetUnpublish(selectedCollection === "blog");
   unpublishDialog.returnValue = "";
   unpublishDialog.showModal();
 });
 unpublishDialog.addEventListener("close", () => {
   const id = pendingUnpublishId;
   pendingUnpublishId = null;
+  const plan = unpublishPlan();
+  if (selectedCollection === "blog" && !plan) return;
   if (unpublishDialog.returnValue !== "unpublish" || !id || current?.id !== id || locked) return;
   void (async () => {
     setLocked(true);
     try {
       await save();
       if (dirty) await save();
+      if (dirty || (plan && current!.version !== plan.version)) throw new Error("초안이 변경되었습니다. 다시 확인해 주세요.");
       status("발행 취소 중…");
       const result = await api<{ draft: Draft; workflowUrl: string; commit?: string }>(`/api/drafts/${id}/unpublish`, {
         method: "POST",
-        body: JSON.stringify({ version: current!.version }),
+        body: JSON.stringify({ version: current!.version, peer: confirmedTranslation(plan) }),
       });
       showDraft(result.draft);
       deployment.start(result, result.draft.document.metadata.draft === true ? undefined : publicPath(result.draft.document));
       posts = null;
-      notice("발행을 취소했습니다. ");
+      notice(plan?.peer ? "한국어와 영어 글의 발행을 취소했습니다. " : "발행을 취소했습니다. ");
       const link = document.createElement("a");
       link.href = result.workflowUrl;
       link.target = "_blank";
@@ -1304,7 +1313,7 @@ element("publish").addEventListener("click", () => {
   }
   dialog.querySelector<HTMLButtonElement>('button[value="publish"]')!.disabled = !!issues.length;
   if (selectedCollection === "blog") element("publish-heading").textContent = "이 글을 발행할까요?";
-  resetScheduleOptions(selectedCollection === "blog" && !issues.length);
+  void resetScheduleOptions(selectedCollection === "blog" && !issues.length);
   dialog.returnValue = "";
   dialog.showModal();
 });
@@ -1312,19 +1321,20 @@ dialog.addEventListener("close", () => {
   if (dialog.returnValue !== "publish" || !current || locked) return;
   if (publicationIssues(read(), posts).length || scheduled()) return;
   const due = chosenTime();
-  const plan = schedulePlan();
-  if (due !== null && !plan) return;
+  const plan = publishPlan();
+  if (selectedCollection === "blog" && !plan) return;
   void (async () => {
     setLocked(true);
     try {
       await save();
       if (dirty) await save();
       if (dirty) throw new Error("저장이 끝난 후 다시 시도해 주세요.");
-      if (due !== null) {
+      if (plan && current!.version !== plan.version) throw new Error("초안이 변경되었습니다. 다시 확인해 주세요.");
+      if (due !== null && plan) {
         status("예약 중…");
         const planned = await api<Draft>(`/api/drafts/${current!.id}/schedule`, {
           method: "POST",
-          body: JSON.stringify({ version: plan!.version, due, peer: plan!.peer && { id: plan!.peer.id, version: plan!.peer.version } }),
+          body: JSON.stringify({ version: plan.version, due, peer: confirmedTranslation(plan) }),
         });
         showDraft(planned);
         element("schedule-status").scrollIntoView?.({ block: "center" });
@@ -1335,15 +1345,17 @@ dialog.addEventListener("close", () => {
       status("발행 중…");
       const result = await api<{ draft: Draft; workflowUrl: string; commit?: string }>(`/api/drafts/${current!.id}/publish`, {
         method: "POST",
-        body: JSON.stringify({ version: current!.version }),
+        body: JSON.stringify({ version: current!.version, peer: confirmedTranslation(plan) }),
       });
       showDraft(result.draft);
       deployment.start(result, result.draft.document.metadata.draft === true ? undefined : publicPath(result.draft.document));
       posts = null;
       notice(
-        selectedCollection === "about"
-          ? "소개와 프로필을 발행했습니다. "
-          : `${selectedCollection === "projects" ? "프로젝트를" : contentLabels[selectedCollection] + "을"} 발행했습니다. `
+        plan?.peer
+          ? "한국어와 영어 글을 함께 발행했습니다. "
+          : selectedCollection === "about"
+            ? "소개와 프로필을 발행했습니다. "
+            : `${selectedCollection === "projects" ? "프로젝트를" : contentLabels[selectedCollection] + "을"} 발행했습니다. `
       );
       const link = document.createElement("a");
       link.href = result.workflowUrl;

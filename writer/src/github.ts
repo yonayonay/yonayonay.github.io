@@ -93,16 +93,35 @@ export async function readPost(env: Env, token: string, path: string): Promise<P
   return parsePost(new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g, "")), (c) => c.charCodeAt(0))), path, file.sha);
 }
 
-// Hide the published version without publishing edits in its private working copy.
-export async function unpublishPost(env: Env, token: string, doc: PostDocument) {
+// A pair shares a parent, a tree, and a single non-forced branch update.
+async function commitEntries(env: Env, token: string, repo: Repository, entries: Entry[], message: string) {
+  const tree = await github<{ sha: string }>(token, `${repo.root}/git/trees`, {
+    method: "POST",
+    body: JSON.stringify({ base_tree: repo.treeSha, tree: entries }),
+  });
+  const commit = await github<{ sha: string }>(token, `${repo.root}/git/commits`, {
+    method: "POST",
+    body: JSON.stringify({
+      message,
+      tree: tree.sha,
+      parents: [repo.head],
+    }),
+  });
+  // Never force: a concurrent repository update must not be overwritten.
+  await github(token, `${repo.root}/git/refs/heads/${env.GITHUB_BRANCH}`, {
+    method: "PATCH",
+    body: JSON.stringify({ sha: commit.sha, force: false }),
+  });
+  return commit;
+}
+
+// Change only public front matter. Private titles, text and attachments stay in D1.
+async function hiddenContent(repo: Repository, token: string, doc: PostDocument) {
   if (!doc.sourcePath || !isContentPath(doc.sourcePath) || pathCollection(doc.sourcePath) === "about")
     throw new HttpError(422, "발행된 글, 책, 프로젝트만 발행을 취소할 수 있습니다.");
-  const repo = await repositoryTree(env, token);
   const current = repo.files.find((file) => file.path === doc.sourcePath && file.type === "blob");
   if (!current || current.sha !== doc.sourceSha) throw new HttpError(409, "원본이 변경되었습니다. 새로 불러온 후 발행을 취소해 주세요.");
-  const blob = await github<{ content: string; size: number }>(token, `${repo.root}/git/blobs/${current.sha}`);
-  if (blob.size > 600_000) throw new HttpError(413, "이 글은 웹 편집기로 열기에는 너무 큽니다.");
-  const source = new TextDecoder().decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0))).replace(/\r\n/g, "\n");
+  const source = (await readBlob(token, repo.root, current.sha)).replace(/\r\n/g, "\n");
   const header = source.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
   if (!header) throw new HttpError(422, "원본 글의 머리말을 확인해 주세요.");
   const metadata = parseDocument(header[1], { uniqueKeys: true });
@@ -116,23 +135,26 @@ export async function unpublishPost(env: Env, token: string, doc: PostDocument) 
     trailingComma: "es5",
   });
   const content = `---\n${frontmatter.trimEnd()}\n---\n${source.slice(header[0].length)}`;
-  const saved = await github<{ sha: string }>(token, `${repo.root}/git/blobs`, {
-    method: "POST",
-    body: JSON.stringify({ content, encoding: "utf-8" }),
-  });
-  const tree = await github<{ sha: string }>(token, `${repo.root}/git/trees`, {
-    method: "POST",
-    body: JSON.stringify({ base_tree: repo.treeSha, tree: [{ path: doc.sourcePath, mode: "100644", type: "blob", sha: saved.sha }] }),
-  });
-  const commit = await github<{ sha: string }>(token, `${repo.root}/git/commits`, {
-    method: "POST",
-    body: JSON.stringify({ message: `Unpublish ${doc.title.trim().slice(0, 90)}`, tree: tree.sha, parents: [repo.head] }),
-  });
-  await github(token, `${repo.root}/git/refs/heads/${env.GITHUB_BRANCH}`, {
-    method: "PATCH",
-    body: JSON.stringify({ sha: commit.sha, force: false }),
-  });
-  return { commit: commit.sha, document: { ...doc, sourceSha: saved.sha, metadata: { ...doc.metadata, draft: true } } };
+  return { path: doc.sourcePath, content, doc };
+}
+
+export async function unpublishPost(env: Env, token: string, doc: PostDocument, peer?: PostDocument, snapshot?: BlogSnapshot) {
+  const repo = snapshot?.repo ?? (await repositoryTree(env, token));
+  const members = peer ? [doc, peer] : [doc];
+  const prepared = await Promise.all(members.map((member) => hiddenContent(repo, token, member)));
+  const entries: Entry[] = [];
+  const documents: PostDocument[] = [];
+  for (const { path, content, doc: working } of prepared) {
+    const saved = await github<{ sha: string }>(token, `${repo.root}/git/blobs`, {
+      method: "POST",
+      body: JSON.stringify({ content, encoding: "utf-8" }),
+    });
+    entries.push({ path, mode: "100644", type: "blob", sha: saved.sha });
+    documents.push({ ...working, sourceSha: saved.sha, metadata: { ...working.metadata, draft: true } });
+  }
+  const commit = await commitEntries(env, token, repo, entries, peer ? "Unpublish linked translations" : `Unpublish ${prepared[0].path}`);
+  const [document, translation] = documents;
+  return { commit: commit.sha, document, translation, pairedPin: undefined };
 }
 
 // Batch metadata reads to stay within Workers subrequest limits as the library grows.
@@ -222,6 +244,7 @@ async function changeTranslationPin(token: string, root: string, peer: PostDocum
 }
 
 type Repository = Awaited<ReturnType<typeof repositoryTree>>;
+export type BlogSnapshot = { repo: Repository; originals: PostDocument[] };
 type Publication = { doc: PostDocument; media: MediaFile[] };
 type Entry = { path: string; mode: "100644"; type: "blob"; sha: string | null };
 
@@ -303,7 +326,7 @@ async function stagePost(env: Env, token: string, repo: Repository, entries: Ent
   return parsePost(content, path, blob.sha);
 }
 
-export async function publishPost(env: Env, token: string, doc: PostDocument, media: MediaFile[], peer?: Publication) {
+export async function publishPost(env: Env, token: string, doc: PostDocument, media: MediaFile[], peer?: Publication, snapshot?: BlogSnapshot) {
   const kind = documentCollection(doc);
   const members = [{ doc, media }];
   if (peer) {
@@ -311,7 +334,7 @@ export async function publishPost(env: Env, token: string, doc: PostDocument, me
       throw new HttpError(409, "두 글의 번역 언어를 확인해 주세요.");
     members.push(peer);
   }
-  const repo = await repositoryTree(env, token);
+  const repo = snapshot?.repo ?? (await repositoryTree(env, token));
   if (kind === "blog") {
     const settingsFile = repo.files.find((file) => file.path === SETTINGS_PATH && file.type === "blob");
     if (!settingsFile) throw new HttpError(503, "사이트 분류 설정을 불러오지 못했습니다.");
@@ -328,7 +351,7 @@ export async function publishPost(env: Env, token: string, doc: PostDocument, me
   const files = repo.files.filter(
     (file) => file.type === "blob" && !paths.has(file.path) && isContentPath(file.path) && pathCollection(file.path) === kind
   );
-  const otherDocuments = await readDocuments(env, token, repo, files);
+  const otherDocuments = snapshot ? snapshot.originals.filter((p) => !paths.has(p.sourcePath!)) : await readDocuments(env, token, repo, files);
   let pairedPost: PostDocument | undefined;
   if (kind === "blog") {
     const posts = otherDocuments.map(publicationInfo);
@@ -360,23 +383,13 @@ export async function publishPost(env: Env, token: string, doc: PostDocument, me
   const documents: PostDocument[] = [];
   for (const item of prepared) documents.push(await stagePost(env, token, repo, entries, item));
   if (new Set(entries.map((e) => e.path)).size !== entries.length) throw new HttpError(409, "두 글의 파일 경로가 겹칩니다.");
-  const tree = await github<{ sha: string }>(token, `${repo.root}/git/trees`, {
-    method: "POST",
-    body: JSON.stringify({ base_tree: repo.treeSha, tree: entries }),
-  });
-  const commit = await github<{ sha: string }>(token, `${repo.root}/git/commits`, {
-    method: "POST",
-    body: JSON.stringify({
-      message: `${peer ? "Publish translations" : doc.sourcePath ? "Update" : "Publish"} ${doc.title.trim().slice(0, 90)}`,
-      tree: tree.sha,
-      parents: [repo.head],
-    }),
-  });
-  // Never force: a concurrent repository update must not be overwritten.
-  await github(token, `${repo.root}/git/refs/heads/${env.GITHUB_BRANCH}`, {
-    method: "PATCH",
-    body: JSON.stringify({ sha: commit.sha, force: false }),
-  });
+  const commit = await commitEntries(
+    env,
+    token,
+    repo,
+    entries,
+    `${peer ? "Publish translations" : doc.sourcePath ? "Update" : "Publish"} ${doc.title.trim().slice(0, 90)}`
+  );
   const [document, translation] = documents;
   return { commit: commit.sha, path: document.sourcePath, sourceSha: document.sourceSha, pairedPin, document, translation };
 }

@@ -31,10 +31,12 @@ let configuredSettings;
 let auth;
 const noticeSources = new Map();
 let sourceBlob = existing;
+let previousBlob = existing;
 let sourceRevision = originalSha;
 afterEach(() => {
   noticeSources.clear();
   sourceBlob = existing;
+  previousBlob = existing;
   sourceRevision = originalSha;
 });
 
@@ -113,7 +115,7 @@ before(async () => {
         if (url.pathname.endsWith(`/git/blobs/${sourceRevision}`))
           return json({ content: Buffer.from(sourceBlob).toString("base64"), size: Buffer.byteLength(sourceBlob) });
         if (url.pathname.endsWith(`/git/blobs/${originalSha}`))
-          return json({ content: Buffer.from(existing).toString("base64"), size: Buffer.byteLength(existing) });
+          return json({ content: Buffer.from(previousBlob).toString("base64"), size: Buffer.byteLength(previousBlob) });
         if (url.pathname.endsWith(`/git/blobs/${settingsSha}`)) {
           const content = JSON.stringify(configuredSettings);
           return json({ content: Buffer.from(content).toString("base64"), size: content.length });
@@ -1055,6 +1057,9 @@ test("translated book publication reuses the original cover and Markdown and HTM
 });
 
 test("English translations may share a Korean slug, while duplicate translation groups are rejected", async () => {
+  // Earlier mock writes changed D1 but this fixture starts back at the original Git revision.
+  const db = await mf.getD1Database("DB");
+  await db.prepare("DELETE FROM drafts WHERE json_extract(document, '$.sourcePath') = ?").bind(sourcePath).run();
   const opened = await (await request("/api/posts/open", { method: "POST", data: { path: sourcePath } })).json();
   const original = opened.document;
   const english = await create(
@@ -1447,7 +1452,7 @@ test("a failed schedule retains the draft and discards the credential", async ()
   assert.equal((await db.prepare("SELECT credential FROM publication_schedule WHERE draft_id=?").bind(value.id).first()).credential, null);
 });
 
-test("paired pin conflicts leave both drafts intact and never publish the peer's private edits", async () => {
+test("immediate publication requires confirmation of private changes and keeps both drafts on a branch conflict", async () => {
   const path = "_posts/en/study-log/dev/2026-01-01-pin-peer.md";
   sourceBlob = existing.replace("lang: ko", "lang: en\ntranslation_key: paired-example").replace("slug: existing", "slug: pin-peer");
   noticeSources.set(path, sourceBlob);
@@ -1456,16 +1461,25 @@ test("paired pin conflicts leave both drafts intact and never publish the peer's
   const privateCopy = { ...peer.document, body: "Private text", metadata: { ...peer.document.metadata, private_note: "private metadata" } };
   const saved = await (await request(url, { method: "PUT", data: { version: peer.version, document: privateCopy } })).json();
   const doc = await create(document({ metadata: { lang: "ko", translation_key: "paired-example", pinned: true } }));
-  const publish = () => request("/api/drafts/" + doc.id + "/publish", { method: "POST", data: { version: doc.version } });
+  const pathToPublish = "/api/drafts/" + doc.id + "/publish";
+  const plan = await (await request("/api/drafts/" + doc.id + "/publication-preview")).json();
+  assert.equal(plan.peer.status, "revision");
+  assert.equal(plan.peer.id, saved.id);
+  const publish = (peer) => request(pathToPublish, { method: "POST", data: { version: doc.version, peer } });
+  calls = [];
+  assert.equal((await publish()).status, 409);
+  assert.equal((await publish({ ...plan.peer, version: 0 })).status, 409);
+  assert.ok(!calls.some((c) => c.path.includes("/git/") && c.method !== "GET"));
   failBranch = true;
   try {
-    assert.equal((await publish()).status, 409);
+    assert.equal((await publish(plan.peer)).status, 409);
+    assert.ok(calls.some((c) => c.method === "PATCH"));
   } finally {
     failBranch = false;
   }
   assert.deepEqual((await (await request(url)).json()).document, privateCopy);
   calls = [];
-  const result = await publish();
+  const result = await publish(plan.peer);
   assert.equal(result.status, 200, await result.clone().text());
   assert.equal(calls.filter((call) => call.method === "PATCH").length, 1);
   const tree = calls.find((call) => call.method === "POST" && call.path.endsWith("/git/trees")).data.tree;
@@ -1473,18 +1487,18 @@ test("paired pin conflicts leave both drafts intact and never publish the peer's
   const writes = calls.filter((call) => call.method === "POST" && call.path.endsWith("/git/blobs"));
   for (const write of writes) {
     assert.match(write.data.content, /^pinned: true$/m);
-    assert.doesNotMatch(write.data.content, /Private text|private metadata/);
   }
+  assert.equal(writes.filter((w) => w.data.content.includes("Private text")).length, 1);
   const after = await (await request(url)).json();
   assert.equal(after.version, saved.version + 1);
-  assert.equal(after.document.body, privateCopy.body);
+  assert.equal(after.document.body.trim(), privateCopy.body);
   assert.equal(after.document.metadata.private_note, "private metadata");
   assert.equal(after.document.metadata.pinned, true);
   assert.equal(after.document.sourceSha, tree.find((file) => file.path === path).sha);
   assert.equal((await request(url, { method: "PUT", data: { version: saved.version, document: privateCopy } })).status, 409);
 });
 
-test("a new translation inherits its published peer's pin and unpublished peers stay private", async () => {
+test("a new translation inherits its public peer's pin and must confirm an unpublished peer", async () => {
   const path = "_posts/en/study-log/dev/2026-01-01-pinned-source.md";
   const content = existing
     .replace("lang: ko", "lang: en\ntranslation_key: linked-test\npinned: true")
@@ -1493,12 +1507,21 @@ test("a new translation inherits its published peer's pin and unpublished peers 
     noticeSources.set(path, draft ? content.replace("pinned: true", "draft: true") : content);
     const doc = await create(document({ metadata: { lang: "ko", translation_key: "linked-test", ...(draft ? { pinned: true } : {}) } }));
     calls = [];
-    const response = await request("/api/drafts/" + doc.id + "/publish", { method: "POST", data: { version: doc.version } });
+    const url = "/api/drafts/" + doc.id;
+    const preview = await (await request(url + "/publication-preview")).json();
+    if (draft) {
+      assert.equal(preview.peer.status, "unpublished");
+      assert.equal((await request(url + "/publish", { method: "POST", data: { version: doc.version } })).status, 409);
+    }
+    const response = await request(url + "/publish", { method: "POST", data: { version: doc.version, peer: preview.peer } });
     assert.equal(response.status, 200);
     assert.equal((await response.json()).draft.document.metadata.pinned, true);
     const tree = calls.find((call) => call.method === "POST" && call.path.endsWith("/git/trees")).data.tree;
-    assert.equal(tree.length, 1);
-    assert.notEqual(tree[0].path, path);
+    assert.equal(tree.length, draft ? 2 : 1);
+    assert.equal(
+      tree.some((e) => e.path === path),
+      draft
+    );
   }
 });
 
@@ -1655,6 +1678,73 @@ test("a repository-only unpublished translation is queued only after confirmatio
   assert.equal(result.schedule, undefined);
   assert.equal(result.document.sourcePath, path);
   assert.equal(result.document.metadata.draft, undefined);
+});
+
+test("withdrawal uses both public originals and keeps private text and images even after a rejected branch update", async () => {
+  const db = await mf.getD1Database("DB");
+  await db.prepare("DELETE FROM drafts WHERE json_extract(document, '$.sourcePath') = ?").bind(sourcePath).run();
+  const ko = await (await request("/api/posts/open", { method: "POST", data: { path: sourcePath } })).json();
+  sourceRevision = "8".repeat(40);
+  const enPath = "_posts/en/study-log/dev/2026-01-01-withdraw.md";
+  previousBlob = existing
+    .replace("lang: ko", "lang: en\ntranslation_key: " + ko.document.metadata.translation_key)
+    .replace("title: Existing", "title: English original")
+    .replace("Original body.", "Published English.");
+  noticeSources.set(enPath, previousBlob);
+  const image = await (
+    await request("/api/drafts/" + ko.id + "/media", {
+      method: "POST",
+      headers: { "Content-Type": "image/png" },
+      body: new Uint8Array([137, 80, 78, 71]),
+    })
+  ).json();
+  const privateCopy = {
+    ...ko.document,
+    title: "Private title",
+    body: "![Private picture](" + image.url + ")",
+    sourceSha: sourceRevision,
+    metadata: { ...ko.document.metadata, lang: "en", translation_key: "private-key" },
+  };
+  await db.prepare("UPDATE drafts SET document=? WHERE id=?").bind(JSON.stringify(privateCopy), ko.id).run();
+  const url = "/api/drafts/" + ko.id;
+  const preview = async () => (await request(url + "/publication-preview?action=unpublish")).json();
+  const hide = (peer) => request(url + "/unpublish", { method: "POST", data: { version: ko.version, peer } });
+  const first = await preview();
+  assert.equal(first.publishedTitle, "Existing");
+  assert.equal(first.peer.title, "English original");
+  assert.equal(first.peer.version, 0);
+  calls = [];
+  assert.equal((await hide()).status, 409);
+  assert.ok(!calls.some((c) => c.method === "PATCH"));
+  failBranch = true;
+  try {
+    assert.equal((await hide(first.peer)).status, 409);
+    assert.ok(calls.some((c) => c.method === "PATCH"));
+  } finally {
+    failBranch = false;
+  }
+  assert.deepEqual((await readDraft(ko)).document, privateCopy);
+  const next = await preview();
+  assert.equal(next.peer.version, 1);
+  assert.equal((await hide(first.peer)).status, 409);
+  calls = [];
+  const result = await hide(next.peer);
+  assert.equal(result.status, 200, await result.clone().text());
+  const tree = calls.find((c) => c.path.endsWith("/git/trees") && c.method === "POST").data.tree;
+  assert.deepEqual(tree.map((e) => e.path).sort(), [sourcePath, enPath].sort());
+  assert.equal(calls.filter((c) => c.method === "PATCH").length, 1);
+  const contents = calls.filter((c) => c.path.endsWith("/git/blobs") && c.method === "POST").map((c) => c.data.content);
+  assert.equal(contents.length, 2);
+  for (const content of contents) assert.match(content, /^draft: true$/m);
+  assert.match(contents.join(" "), /Published English/);
+  assert.match(contents.join(" "), /Original body/);
+  assert.doesNotMatch(JSON.stringify(calls), /Private title|Private picture|private-key|api\/media/);
+  const saved = await readDraft(ko);
+  assert.equal(saved.document.body, privateCopy.body);
+  assert.equal(saved.document.title, privateCopy.title);
+  assert.equal(saved.document.metadata.draft, true);
+  assert.equal((await request(image.url)).status, 200);
+  assert.equal((await readDraft(next.peer)).document.metadata.draft, true);
 });
 
 test("logout invalidates the server session", async () => {

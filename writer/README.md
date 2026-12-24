@@ -104,9 +104,15 @@ Trash requires migration `0002_draft_trash.sql` before deploying the updated Wor
 
 Blog summaries and tags are optional. The post slug doubles as the translation key. When the other language already has a unique post with that slug, the editor can link to its legacy key without rewriting the original.
 
+### Publishing linked translations
+
+For linked Korean and English posts, **발행하기** shows the saved translation title, status and save time. **두 글 발행하기** publishes both versions together, including a saved revision or a previously withdrawn translation. Review both titles before confirming. A public translation without edits keeps its existing text. A changed version, scheduled translation, ambiguous link or incomplete draft blocks the pair. A single commit updates the public site after deployment.
+
+**두 글 발행 취소** uses the translation link in the public repository and lists both published titles. It hides both public versions together and retains each private copy and its attachments. A draft that has never been public stays private. **다시 발행** lets you confirm both saved versions together.
+
 ### Pinned translations
 
-Publishing a change to **공지** updates both published languages with the same translation key in one commit. The pair occupies one of the five slots. New translations inherit the existing notice setting unless you choose otherwise. When publishing immediately, the editor preserves the other language’s private edits and keeps unpublished translations private.
+Publishing a change to **공지** updates both published languages with the same translation key in one commit. The pair occupies one of the five slots. New translations inherit the existing notice setting unless you choose otherwise. When both saved versions are confirmed, the notice setting in the initiating editor applies to the pair.
 
 ### Scheduling blog posts
 

@@ -214,6 +214,7 @@ async function setup({ publishedNotices = [] } = {}) {
       draft.version++;
       return response({ draft });
     }
+    if (url.pathname.endsWith("/publication-preview")) return response({ version: draft.version, publishedTitle: draft.document.title });
     if (url.pathname.endsWith("/unpublish")) {
       draft.document = { ...draft.document, metadata: { ...draft.document.metadata, draft: true } };
       draft.version++;
@@ -346,7 +347,7 @@ test("late draft-list responses cannot replace another collection's library", as
   assert.doesNotMatch(document.getElementById("post-list").textContent, /Blog draft/);
 });
 
-test("publication locks the selected document before saving and reopening then cancelling cannot publish again", async () => {
+test("publication waits for a saved preview and reopening then cancelling cannot publish again", async () => {
   const ui = await setup();
   await ui.click("new-post");
   ui.edit("title", "First title");
@@ -361,13 +362,13 @@ test("publication locks the selected document before saving and reopening then c
   const wait = ui.holdSave();
   await ui.click("publish");
   const dialog = document.getElementById("publish-dialog");
-  dialog.close("publish");
-  await settle();
-  assert.equal(document.getElementById("publish").disabled, true);
-  await ui.click("manage-books");
-  assert.equal(document.getElementById("workspace").dataset.collection, "blog");
+  const confirm = dialog.querySelector('[value="publish"]');
+  assert.equal(confirm.disabled, true);
   assert.equal(ui.calls.filter((call) => call.path.endsWith("/publish")).length, 0);
   wait.resolve();
+  await settle();
+  assert.equal(confirm.disabled, false);
+  dialog.close("publish");
   await settle();
   const published = ui.calls.filter((call) => call.path.endsWith("/publish"));
   assert.equal(published.length, 1);
