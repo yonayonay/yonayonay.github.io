@@ -175,3 +175,46 @@ test("admin schedules and cancels a blog draft in local time on mobile and deskt
     await expect(page.locator("#publish")).toBeEnabled();
   }
 });
+
+test("admin shows language dropdowns and explains the shared notice limit without pinning a post", async ({ page }) => {
+  await page.route("**/api/posts?collection=blog", (route) =>
+    route.fulfill({
+      json: {
+        posts: [
+          { title: "안내", language: "ko", published: true, pinned: true, path: "_posts/ko/notice.md" },
+          { title: "Notice", language: "en", published: true, pinned: true, path: "_posts/en/notice.md" },
+          { title: "Hidden", language: "en", published: false, pinned: true, path: "_posts/en/hidden.md" },
+          { title: "Regular", language: "ko", published: true, pinned: false, path: "_posts/ko/regular.md" },
+        ],
+      },
+    })
+  );
+  await login(page);
+  const filter = page.getByRole("combobox", { name: "목록 언어" });
+  await expect(filter).toHaveCSS("border-top-width", "1px");
+  await filter.selectOption("ko");
+  await page.locator("#new-post").click();
+  const language = page.getByRole("combobox", { name: "콘텐츠 언어" });
+  await expect(language).toHaveValue("ko");
+  await expect(language).toHaveCSS("border-top-width", "1px");
+  const pin = page.getByRole("checkbox", { name: "공지", exact: true });
+  for (const width of [1366, 390, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    await language.selectOption("en");
+    await expect(language).toHaveValue("en");
+    await language.selectOption("ko");
+    await expect(language).toHaveValue("ko");
+    await page.getByRole("button", { name: "공지 안내 및 목록" }).click();
+    const info = page.getByRole("dialog", { name: "공지 목록" });
+    await expect(info).toContainText("2/5개 · 3개 남음");
+    await expect(info.getByRole("listitem")).toHaveText(["한국어 · 안내", "English · Notice"]);
+    expect(await info.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+    await info.getByText("닫기").click();
+    await expect(pin).not.toBeChecked();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await pin.click();
+  await expect(pin).toBeChecked();
+  await pin.uncheck();
+  await expect(pin).not.toBeChecked();
+});

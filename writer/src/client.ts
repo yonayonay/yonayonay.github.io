@@ -592,6 +592,29 @@ for (const input of [title, author, projectLink, description, body, category, ta
     }
     scheduleSave();
   });
+const noticeDialog = element<HTMLDialogElement>("notice-dialog");
+element("notice-info").addEventListener("click", async () => {
+  const count = element("notice-count");
+  const list = element("notice-list");
+  list.replaceChildren();
+  count.textContent = "발행된 공지를 불러오는 중…";
+  noticeDialog.showModal();
+  const controller = new AbortController();
+  noticeDialog.addEventListener("close", () => controller.abort(), { once: true });
+  try {
+    const result = await api<{ posts: PostSummary[] }>("/api/posts?collection=blog", { signal: controller.signal });
+    if (controller.signal.aborted) return;
+    const notices = result.posts.filter((post) => post.published && post.pinned);
+    count.textContent = `한국어·영어 합계 ${notices.length}/${MAX_PINNED_POSTS}개 · ${Math.max(0, MAX_PINNED_POSTS - notices.length)}개 남음`;
+    for (const post of notices) {
+      const item = document.createElement("li");
+      item.textContent = `${post.language === "ko" ? "한국어" : "English"} · ${post.title}`;
+      list.append(item);
+    }
+  } catch {
+    if (!controller.signal.aborted) count.textContent = "공지 목록을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.";
+  }
+});
 pinned.addEventListener("click", (event) => {
   if (!pinned.checked) {
     scheduleSave();
