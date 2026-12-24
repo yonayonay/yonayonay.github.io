@@ -533,7 +533,7 @@ test("real Worker/D1 login, save, publish, unpublish, republish and logout", asy
   }
   await page.locator("#write-tab").click();
   await page.locator("#save").click();
-  await expect(page.locator("#save-status")).toContainText("저장");
+  await expect(page.locator("#save-status")).toHaveText("모든 변경사항 저장됨");
   await page.reload();
   await page.getByRole("button", { name: /브라우저 복구 검증/ }).click();
   await page.getByRole("button", { name: "원문", exact: true }).click();
