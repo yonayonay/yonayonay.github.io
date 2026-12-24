@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' https: blob:; connect-src 'self' https://nefertt-writer.yonayonay.workers.dev; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'self'"><meta name="writer-api" content="https://nefertt-writer.yonayonay.workers.dev"><title>Admin · Yona&#39;s thoughts</title><link rel="stylesheet" href="/_astro/admin.Bty11DVv.css"></head><body><header class="writer-header">
+<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' https: blob:; connect-src 'self' https://nefertt-writer.yonayonay.workers.dev; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'self'"><meta name="writer-api" content="https://nefertt-writer.yonayonay.workers.dev"><title>Admin · Yona&#39;s thoughts</title><link rel="stylesheet" href="/_astro/admin.BWkf4ItV.css"></head><body><header class="writer-header">
   <a class="brand" href="https://yonayonay.github.io"><span id="admin-site-title">사이트 관리</span><span> / admin</span></a>
   <div class="header-actions"><span id="save-status" role="status">연결 중</span><button id="logout" hidden>로그아웃</button></div>
 </header>
@@ -93,7 +93,7 @@
       </div>
       <div class="library-filters">
         <label class="sr-only" id="library-search-label" for="search">글 찾기</label>
-        <input id="search" type="search" placeholder="제목 또는 주소로 검색" />
+        <input id="search" type="search" placeholder="글 검색" title="제목 또는 주소로 검색" />
         <select id="language-filter" aria-label="목록 언어">
           <option value="all">모든 언어</option>
           <option value="en">English</option>
@@ -152,13 +152,37 @@
           </div>
           <div class="language-row">
             <label id="language-field"
-              ><span class="sr-only">콘텐츠 언어</span
+              ><span><span class="sr-only">콘텐츠 </span>언어</span
               ><select id="content-language">
                 <option value="en">English</option>
                 <option value="ko">한국어</option>
               </select></label
             >
-            <label id="pinned-field"><input id="pinned" type="checkbox" />공지로 고정 (최대 5개)</label>
+            <div id="pinned-field">
+              <label><input id="pinned" type="checkbox" />공지</label>
+              <button
+                type="button"
+                id="notice-info"
+                aria-label="공지 안내 및 목록"
+                aria-haspopup="dialog"
+                aria-controls="notice-dialog"
+                title="공지 안내 및 목록"
+              >
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9.5" />
+                  <path d="M12 11v5M12 7.5v.1" />
+                </svg>
+              </button>
+            </div>
             <button id="add-translation" type="button">번역 추가</button>
             <div id="about-languages" hidden>
               <button id="about-en" type="button">English 소개</button><button id="about-ko" type="button">한국어 소개</button>
@@ -588,6 +612,14 @@
     </section>
   </div>
 </main>
+<dialog id="notice-dialog" aria-labelledby="notice-heading">
+  <h2 id="notice-heading">공지 목록</h2>
+  <p>공지를 선택하고 발행하면 해당 언어의 전체 글 목록과 글이 속한 카테고리 맨 위에 표시됩니다.</p>
+  <p>고정을 해제하려면 공지 선택을 풀고 수정사항을 발행하세요.</p>
+  <strong id="notice-count" role="status"></strong>
+  <ul id="notice-list"></ul>
+  <form method="dialog" class="dialog-actions"><button>닫기</button></form>
+</dialog>
 <dialog id="publish-dialog">
   <form method="dialog">
     <span class="eyebrow">PUBLISH</span>
@@ -649,4 +681,4 @@
     <div class="dialog-actions"><button id="insert-cancel" type="button">취소</button><button class="primary" type="submit">추가</button></div>
   </form>
 </dialog>
-<noscript>글쓰기를 사용하려면 JavaScript를 활성화해 주세요.</noscript><script type="module" src="/_astro/admin.astro_astro_type_script_index_0_lang.B114ksor.js"></script></body></html>
+<noscript>글쓰기를 사용하려면 JavaScript를 활성화해 주세요.</noscript><script type="module" src="/_astro/admin.astro_astro_type_script_index_0_lang.CMdy8opt.js"></script></body></html>
