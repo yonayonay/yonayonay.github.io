@@ -57,10 +57,16 @@ test("admin mobile validates required fields and restores unsaved edits across l
   await newArticle(page, "restore-session");
   await expect(page.locator("#library")).toBeHidden();
   await page.locator("#tags").fill("");
+  await page.locator("#description").fill("");
+  await expect(page.locator("#translation-key")).toBeHidden();
+  await page.locator("#publish").click();
+  await expect(page.locator("#publish-dialog [value=publish]")).toBeEnabled();
+  await page.locator("#publish-dialog [value=cancel]").click();
+  await page.locator("#body").fill("");
   await page.locator("#publish").click();
   await expect(page.locator("#publish-dialog [value=publish]")).toBeDisabled();
-  await page.locator("#publish-issues button").filter({ hasText: "태그" }).click();
-  await expect(page.locator("#tags")).toBeFocused();
+  await page.locator("#publish-issues button").filter({ hasText: "본문" }).click();
+  await expect(page.locator("#body")).toBeFocused();
   await page.route("**/api/drafts/*", (route) => route.fulfill({ status: 401, json: { error: "로그인이 만료되었습니다." } }), { times: 1 });
   await page.locator("#tags").fill("재로그인");
   await page.locator("#body").fill("이 탭에 남겨 둔 마지막 문장");
@@ -128,4 +134,44 @@ test("admin separates moved and unpublished posts and prevents duplicate address
   await page.locator("#publish").click();
   await expect(page.locator("#publish-issues")).toContainText("이미 사용 중");
   await expect(page.locator("#publish-dialog [value=publish]")).toBeDisabled();
+});
+
+test("admin schedules and cancels a blog draft in local time on mobile and desktop", async ({ page }) => {
+  await login(page);
+  await newArticle(page, "scheduled-draft");
+  await page.locator("#description").fill("");
+  await page.locator("#tags").fill("");
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.locator("#publish").click();
+    await page.locator("#schedule-toggle").check();
+    const time = page.locator("#schedule-time");
+    const next = await time.inputValue();
+    await time.fill("2020-01-01T12:00");
+    await page.locator("#publish-dialog [value=publish]").click();
+    await expect(page.locator("#publish-dialog")).toBeVisible();
+    await time.fill(next);
+    await expect(page.locator("#schedule-zone")).not.toBeEmpty();
+    expect(await page.locator("#publish-dialog").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+    const response = page.waitForResponse((r) => r.url().endsWith("/schedule") && r.request().method() === "POST");
+    await page.locator("#publish-dialog [value=publish]").click();
+    const saved = await (await response).json();
+    expect(saved.schedule.due).toBe(await page.evaluate((s) => new Date(s).getTime(), next));
+    expect(saved.document.metadata.translation_key).toBe("scheduled-draft");
+    await expect(page.locator("#schedule-status")).toContainText("발행 예약");
+    await expect(page.locator("#title")).toBeDisabled();
+    await expect(page.locator("#publish")).toBeDisabled();
+    await expect(page.locator("#new-post")).toBeEnabled();
+    await page.reload();
+    const item = page.locator("#post-list button").filter({ hasText: "scheduled-draft" });
+    await expect(item).toContainText("발행 예약");
+    if (!(await page.locator("#library").isVisible())) await page.locator("#library-toggle").click();
+    await item.click();
+    await expect(page.locator("#title")).toBeDisabled();
+    await page.locator("#cancel-schedule").click();
+    await expect(page.locator("#title")).toBeEditable();
+    await expect(page.locator("#schedule-status")).toBeHidden();
+    await expect(page.locator("#title")).toHaveValue("scheduled-draft");
+    await expect(page.locator("#publish")).toBeEnabled();
+  }
 });

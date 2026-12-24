@@ -1,3 +1,5 @@
+import { enqueue, cancelSchedule, runScheduled, scheduleJoin, scheduleColumns, unscheduled, scheduleInfo } from "./schedule";
+import type { PublicationSchedule } from "./model";
 import { youtubePlayerOrigin } from "../../shared/youtube.mjs";
 import type { DraftSummary } from "./library";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -30,7 +32,7 @@ interface Session {
   csrf: string;
   expires: number;
 }
-interface DraftRow {
+interface DraftRow extends Partial<PublicationSchedule> {
   id: string;
   document: string;
   version: number;
@@ -125,14 +127,20 @@ function contentHash(doc: PostDocument): string {
   return createHash("sha256").update(documentContent(doc)).digest("hex");
 }
 function draft(row: DraftRow): Draft {
-  return { id: row.id, document: editableDocument(JSON.parse(row.document)), version: row.version, updated: row.updated };
+  return {
+    schedule: scheduleInfo(row),
+    id: row.id,
+    document: editableDocument(JSON.parse(row.document)),
+    version: row.version,
+    updated: row.updated,
+  };
 }
 function validId(id: string): void {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw new HttpError(400, "초안 주소가 올바르지 않습니다.");
 }
 async function getDraft(env: Env, id: string, includeTrash = false): Promise<DraftRow> {
   validId(id);
-  const row = await env.DB.prepare("SELECT * FROM drafts WHERE id = ?").bind(id).first<DraftRow>();
+  const row = await env.DB.prepare(`SELECT drafts.*, ${scheduleColumns} FROM drafts ${scheduleJoin} WHERE id = ?`).bind(id).first<DraftRow>();
   if (!row || (row.deleted_at && !includeTrash)) throw new HttpError(404, "초안을 찾을 수 없습니다.");
   return row;
 }
@@ -307,7 +315,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const existing = await env.DB.prepare("SELECT * FROM drafts WHERE json_extract(document, '$.sourcePath') = ? AND deleted_at IS NULL")
       .bind(doc.sourcePath)
       .first<DraftRow>();
-    if (existing) return json(draft(existing));
+    if (existing) return json(draft(await getDraft(env, existing.id)));
     const id = crypto.randomUUID();
     const updated = new Date().toISOString();
     await env.DB.prepare("INSERT INTO drafts (id, document, updated) VALUES (?, ?, ?)").bind(id, JSON.stringify(doc), updated).run();
@@ -318,7 +326,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const trash = url.searchParams.get("trash") === "1";
     // Keep old working copies visible while reading full documents in bounded batches.
     const query = env.DB.prepare(
-      `SELECT id, document, updated, version, deleted_at FROM drafts WHERE id > ?
+      `SELECT drafts.*, ${scheduleColumns} FROM drafts ${scheduleJoin} WHERE id > ?
        AND COALESCE(json_extract(document, '$.collection'), 'blog') = ? AND deleted_at IS ${trash ? "NOT " : ""}NULL ORDER BY id LIMIT ?`
     );
     const batchSize = 50;
@@ -330,6 +338,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         const doc = JSON.parse(row.document) as PostDocument;
         drafts.push({
           id: row.id,
+          schedule: scheduleInfo(row),
           title: doc.title,
           sourcePath: doc.sourcePath,
           sourceSha: doc.sourceSha,
@@ -373,16 +382,25 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (existing.document !== serialized) throw new HttpError(409, "이미 저장된 초안이 있습니다. 내용을 내려받고 목록에서 다시 열어 주세요.");
     return json({ id, document: doc, version: existing.version, updated: existing.updated });
   }
-  const match = path.match(/^\/api\/drafts\/([^/]+)(?:\/(publish|unpublish|media|restore)(?:\/([a-f0-9-]{36}))?)?$/);
+  const match = path.match(/^\/api\/drafts\/([^/]+)(?:\/(publish|unpublish|media|restore|schedule)(?:\/([a-f0-9-]{36}))?)?$/);
   if (match) {
     const [, id, action, mediaId] = match;
     if (mediaId && action !== "media") throw new HttpError(404, "요청한 기능을 찾을 수 없습니다.");
     const row = await getDraft(env, id, action === "restore");
+    if (action === "schedule" && (request.method === "POST" || request.method === "DELETE")) {
+      const data = await input(request);
+      if (row.version !== data.version) throw new HttpError(409, "초안이 변경되었습니다. 다시 열어 주세요.");
+      if (request.method === "POST") await enqueue(env, row, Number(data.due), user.token, seal);
+      else await cancelSchedule(env, id, row.version, Number(data.due));
+      return json(draft(await getDraft(env, id)));
+    }
+    if (request.method !== "GET" && (row.state === "pending" || row.state === "running"))
+      throw new HttpError(409, "예약을 취소한 후 수정해 주세요. 발행 중에는 취소할 수 없습니다.");
     if (!action && request.method === "DELETE") {
       const data = await input(request);
       const deletedAt = new Date().toISOString();
       const deleted = await env.DB.prepare(
-        "UPDATE drafts SET deleted_at = ?, updated = ?, version = version + 1 WHERE id = ? AND version = ? AND publishing <= ? AND deleted_at IS NULL RETURNING id"
+        `UPDATE drafts SET deleted_at = ?, updated = ?, version = version + 1 WHERE id = ? AND version = ? AND publishing <= ? AND ${unscheduled} AND deleted_at IS NULL RETURNING id`
       )
         .bind(deletedAt, deletedAt, id, Number(data.version), Date.now())
         .first();
@@ -400,7 +418,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         if (active) throw new HttpError(409, "이 글의 다른 작업본이 있습니다. 기존 작업본을 먼저 확인해 주세요.");
       }
       const restored = await env.DB.prepare(
-        "UPDATE drafts SET deleted_at = NULL, updated = ?, version = version + 1 WHERE id = ? AND version = ? AND publishing <= ? AND deleted_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM drafts AS active WHERE active.deleted_at IS NULL AND json_extract(active.document, '$.sourcePath') = ? AND active.id <> ?) RETURNING *"
+        `UPDATE drafts SET deleted_at = NULL, updated = ?, version = version + 1 WHERE id = ? AND version = ? AND publishing <= ? AND ${unscheduled} AND deleted_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM drafts AS active WHERE active.deleted_at IS NULL AND json_extract(active.document, '$.sourcePath') = ? AND active.id <> ?) RETURNING *`
       )
         .bind(new Date().toISOString(), id, Number(data.version), Date.now(), original.sourcePath, id)
         .first<DraftRow>();
@@ -421,7 +439,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         throw new HttpError(400, "기존 글의 날짜와 주소는 저장소에서 변경해 주세요.");
       const updated = new Date().toISOString();
       const result = await env.DB.prepare(
-        "UPDATE drafts SET document = ?, updated = ?, version = version + 1 WHERE id = ? AND version = ? AND deleted_at IS NULL AND publishing <= ? RETURNING *"
+        `UPDATE drafts SET document = ?, updated = ?, version = version + 1 WHERE id = ? AND version = ? AND deleted_at IS NULL AND publishing <= ? AND ${unscheduled} RETURNING *`
       )
         .bind(JSON.stringify(doc), updated, id, Number(data.version), Date.now())
         .first<DraftRow>();
@@ -452,10 +470,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       // and advances the working copy so an older editor cannot reuse the image.
       const results = await env.DB.batch([
         env.DB.prepare(
-          "DELETE FROM media WHERE id = ? AND draft_id = ? AND EXISTS (SELECT 1 FROM drafts WHERE id = ? AND version = ? AND publishing <= ? AND deleted_at IS NULL AND instr(document, ?) = 0) RETURNING id"
+          `DELETE FROM media WHERE id = ? AND draft_id = ? AND EXISTS (SELECT 1 FROM drafts WHERE id = ? AND version = ? AND publishing <= ? AND ${unscheduled} AND deleted_at IS NULL AND instr(document, ?) = 0) RETURNING id`
         ).bind(mediaId, id, id, Number(data.version), now, reference),
         env.DB.prepare(
-          "UPDATE drafts SET version = version + 1, updated = ? WHERE id = ? AND version = ? AND publishing <= ? AND deleted_at IS NULL AND instr(document, ?) = 0 AND NOT EXISTS (SELECT 1 FROM media WHERE id = ?) RETURNING *"
+          `UPDATE drafts SET version = version + 1, updated = ? WHERE id = ? AND version = ? AND publishing <= ? AND ${unscheduled} AND deleted_at IS NULL AND instr(document, ?) = 0 AND NOT EXISTS (SELECT 1 FROM media WHERE id = ?) RETURNING *`
         ).bind(new Date().toISOString(), id, Number(data.version), now, reference, mediaId),
       ]);
       if (!results[0].results.length || !results[1].results.length)
@@ -497,48 +515,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     if ((action === "publish" || action === "unpublish") && request.method === "POST") {
       const data = await input(request);
-      const locked = await env.DB.prepare(
-        "UPDATE drafts SET publishing = ? WHERE id = ? AND version = ? AND deleted_at IS NULL AND publishing <= ? RETURNING *"
-      )
-        .bind(Date.now() + 600_000, id, Number(data.version), Date.now())
-        .first<DraftRow>();
-      if (!locked) throw new HttpError(409, "초안이 변경되었거나 이미 발행 중입니다. 초안을 다시 열어 주세요.");
-      try {
-        if (action === "unpublish") {
-          const result = await unpublishPost(env, user.token, validateDocument(JSON.parse(locked.document)));
-          const saved = await env.DB.prepare(
-            "UPDATE drafts SET document = ?, updated = ?, version = version + 1, publishing = 0 WHERE id = ? RETURNING *"
-          )
-            .bind(JSON.stringify(result.document), new Date().toISOString(), id)
-            .first<DraftRow>();
-          return json({
-            ...result,
-            draft: saved ? draft(saved) : null,
-            workflowUrl: `https://github.com/${env.GITHUB_REPOSITORY}/actions?query=workflow%3A%22Deploy+site%22`,
-          });
-        }
-        const doc = validateDocument(JSON.parse(locked.document), true);
-        const files = await env.DB.prepare("SELECT id, filename, mime, size FROM media WHERE draft_id = ?").bind(id).all<MediaFile>();
-        const referenced = files.results.filter(
-          (file) => doc.body.includes(`/api/media/${file.id}`) || contentImages(doc.metadata).includes(`/api/media/${file.id}`)
-        );
-        const result = await publishPost(env, user.token, doc, referenced);
-        // Keep a working copy, so subsequent edits retain the original URL and revision.
-        const committed = result.document;
-        const updated = new Date().toISOString();
-        const saved = await env.DB.prepare(
-          "UPDATE drafts SET document = ?, updated = ?, version = version + 1, publishing = 0 WHERE id = ? RETURNING *"
-        )
-          .bind(JSON.stringify(committed), updated, id)
-          .first<DraftRow>();
-        return json({
-          ...result,
-          draft: saved ? draft(saved) : null,
-          workflowUrl: `https://github.com/${env.GITHUB_REPOSITORY}/actions?query=workflow%3A%22Deploy+site%22`,
-        });
-      } finally {
-        await env.DB.prepare("UPDATE drafts SET publishing = 0 WHERE id = ?").bind(id).run();
-      }
+      return json(await publishDraft(env, id, Number(data.version), user.token, action));
     }
   }
   const mediaMatch = path.match(/^\/api\/media\/([a-f0-9-]{36})$/);
@@ -556,7 +533,45 @@ async function route(request: Request, env: Env): Promise<Response> {
   throw new HttpError(404, "요청한 기능을 찾을 수 없습니다.");
 }
 
+async function publishDraft(env: Env, id: string, version: number, token: string, action: "publish" | "unpublish" | "scheduled") {
+  const now = Date.now();
+  const lease = now + 600_000;
+  const guard =
+    action === "scheduled"
+      ? "EXISTS (SELECT 1 FROM publication_schedule WHERE draft_id=drafts.id AND state='running' AND version=drafts.version)"
+      : unscheduled;
+  const locked = await env.DB.prepare(
+    `UPDATE drafts SET publishing = ? WHERE id = ? AND version = ? AND deleted_at IS NULL AND publishing <= ? AND ${guard} RETURNING *`
+  )
+    .bind(lease, id, version, now)
+    .first<DraftRow>();
+  if (!locked) throw new HttpError(409, "초안이 변경되었거나 이미 발행 중입니다. 초안을 다시 열어 주세요.");
+  try {
+    const doc = validateDocument(JSON.parse(locked.document), action !== "unpublish");
+    const files =
+      action === "unpublish"
+        ? []
+        : (await env.DB.prepare("SELECT id, filename, mime, size FROM media WHERE draft_id = ?").bind(id).all<MediaFile>()).results;
+    const referenced = files.filter(
+      (file) => doc.body.includes(`/api/media/${file.id}`) || contentImages(doc.metadata).includes(`/api/media/${file.id}`)
+    );
+    const result = action === "unpublish" ? await unpublishPost(env, token, doc) : await publishPost(env, token, doc, referenced);
+    const saved = await env.DB.prepare(
+      "UPDATE drafts SET document = ?, updated = ?, version = version + 1, publishing = 0 WHERE id = ? AND version = ? AND publishing = ? RETURNING *"
+    )
+      .bind(JSON.stringify(result.document), new Date().toISOString(), id, version, lease)
+      .first<DraftRow>();
+    if (!saved) throw new HttpError(409, "발행 후 작업본 저장에 실패했습니다. 발행 내역을 확인해 주세요.");
+    return { ...result, draft: draft(saved), workflowUrl: `https://github.com/${env.GITHUB_REPOSITORY}/actions?query=workflow%3A%22Deploy+site%22` };
+  } catch (error) {
+    await env.DB.prepare("UPDATE drafts SET publishing = 0 WHERE id = ? AND publishing = ?").bind(id, lease).run();
+    throw error;
+  }
+}
 export default {
+  async scheduled(_controller, env) {
+    await runScheduled(env, unseal, (id, version, token) => publishDraft(env, id, version, token, "scheduled"));
+  },
   async fetch(request, env): Promise<Response> {
     let response: Response;
     try {

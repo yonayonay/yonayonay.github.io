@@ -34,10 +34,10 @@ export function configureCollection(kind: ContentCollection, fields: { category:
   element("body-toolbar").hidden = project;
   element("extra-settings").hidden = kind === "about" || project;
   element("description-label").textContent =
-    kind === "about" ? "검색 결과에 표시할 소개" : kind === "blog" ? "한 줄 요약 *" : project ? "한 줄 설명" : "한 줄 요약";
-  fields.description.required = kind === "blog";
-  element("tags-label").textContent = kind === "blog" ? "태그 *" : "태그";
-  element<HTMLInputElement>("tags").required = kind === "blog";
+    kind === "about" ? "검색 결과에 표시할 소개" : kind === "blog" ? "한 줄 요약 (선택)" : project ? "한 줄 설명" : "한 줄 요약";
+  element("translation-field").hidden = kind === "blog";
+  element("tags-label").textContent = kind === "blog" ? "태그 (선택)" : "태그";
+  element("slug-help").textContent = kind === "blog" ? "같은 주소의 한국어·영어 글을 자동으로 연결합니다." : "제목에서 자동 생성";
   element("body-label").textContent = kind === "blog" ? "본문 *" : "본문";
   element<HTMLTextAreaElement>("body").required = kind === "blog";
   element("cover-attach").textContent = kind === "about" ? "프로필 사진 첨부" : "표지 이미지 첨부";

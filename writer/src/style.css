@@ -1198,3 +1198,49 @@ dialog::backdrop {
     padding: 1.15rem;
   }
 }
+#schedule-options {
+  margin-block: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+.schedule-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 2rem;
+}
+#schedule-toggle {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+#schedule-fields {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+#schedule-fields p {
+  margin: 0;
+  word-break: keep-all;
+}
+#schedule-time {
+  min-width: 0;
+  width: 100%;
+  font-size: 1rem;
+}
+#schedule-status {
+  border-radius: 0.5rem;
+}
+#schedule-message {
+  flex: 1 1 14rem;
+}
+#publish-dialog .dialog-actions {
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}

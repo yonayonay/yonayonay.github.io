@@ -1,3 +1,4 @@
+import { scheduleControls } from "./schedule-ui";
 import {
   MAX_PINNED_POSTS,
   PIN_LIMIT_MESSAGE,
@@ -27,6 +28,7 @@ import "./style.css";
 import editor from "./editor.html?raw";
 
 if (!document.getElementById("workspace")) document.body.insertAdjacentHTML("afterbegin", editor);
+const { chosenTime, resetScheduleOptions, scheduleLabel, showSchedule } = scheduleControls();
 const library = element("library");
 const libraryToggle = element<HTMLButtonElement>("library-toggle");
 const libraryPreference = "writer.library-collapsed";
@@ -146,7 +148,7 @@ const details = collectionEditor(scheduleSave);
 const attachments = mediaManager({
   api,
   current: () => current,
-  isLocked: () => locked,
+  isLocked: () => locked || scheduled(),
   lock: setLocked,
   save,
   accept: (draft) => {
@@ -271,7 +273,15 @@ function read(): PostDocument {
     if (pinned.checked) metadata.pinned = true;
     else delete metadata.pinned;
   }
-  if (translation.value.trim()) metadata.translation_key = translation.value.trim();
+  if (selectedCollection === "blog") {
+    // Keep an existing translation pair intact, including legacy filename-based keys.
+    if (!doc.sourcePath) delete metadata.slug;
+    const key = documentTranslationKey(doc);
+    if (doc.sourcePath || (key && key !== doc.slug && (key !== `${doc.date}-${doc.slug}` || posts?.some((p) => p.translationKey === key))))
+      metadata.translation_key = key;
+    else if (slug.value) metadata.translation_key = slug.value;
+    else delete metadata.translation_key;
+  } else if (translation.value.trim()) metadata.translation_key = translation.value.trim();
   else delete metadata.translation_key;
   return {
     ...current!.document,
@@ -289,8 +299,15 @@ function read(): PostDocument {
       .filter(Boolean),
   };
 }
+function scheduled() {
+  return current?.schedule?.state === "pending" || current?.schedule?.state === "running";
+}
 function setLocked(value: boolean) {
   locked = value;
+  element<HTMLButtonElement>("cancel-schedule").disabled = locked;
+  element<HTMLButtonElement>("logout").disabled = locked;
+  element<HTMLButtonElement>("new-post").disabled = locked || (selectedCollection === "blog" && !category.value);
+  value ||= scheduled();
   composer.setLocked(value);
   details.setLocked(value);
   attachments.setLocked(value);
@@ -302,8 +319,6 @@ function setLocked(value: boolean) {
     "attach",
     "source-attach",
     "cover-attach",
-    "new-post",
-    "logout",
     "add-translation",
     "about-en",
     "about-ko",
@@ -319,6 +334,32 @@ function setLocked(value: boolean) {
     language.disabled = value || selectedCollection !== "blog";
     date.disabled = true;
   }
+}
+let scheduleTimer: ReturnType<typeof setTimeout>;
+function watchSchedule(value: Draft) {
+  clearTimeout(scheduleTimer);
+  if (!value.schedule || value.schedule.state === "failed") return;
+  const delay = Math.min(120_000, Math.max(15_000, value.schedule.due - Date.now() + 3000));
+  scheduleTimer = setTimeout(async () => {
+    if (current !== value) return;
+    if (Date.now() < value.schedule!.due || switching || locked || document.hidden) return watchSchedule(value);
+    try {
+      const latest = await api<Draft>("/api/drafts/" + value.id);
+      if (current !== value || switching || locked || dirty) return;
+      if (latest.schedule?.state === value.schedule?.state && latest.schedule?.due === value.schedule?.due) return watchSchedule(value);
+      const published =
+        latest.version > value.version &&
+        latest.document.sourcePath &&
+        latest.document.metadata.draft !== true &&
+        latest.document.sourceSha !== value.document.sourceSha;
+      if (published) setLibraryTab("post");
+      showDraft(latest);
+      if (published) notice("예약한 글을 발행했습니다. 사이트 반영까지 잠시 걸릴 수 있습니다.");
+      await refreshLibrary(Boolean(published));
+    } catch (error) {
+      if (current === value && !(error instanceof ApiError && error.status === 401)) watchSchedule(value);
+    }
+  }, delay);
 }
 function showDraft(value: Draft) {
   clearTimeout(timer);
@@ -370,6 +411,9 @@ function showDraft(value: Draft) {
   updateDocumentState();
   element("unpublish").hidden = !doc.sourcePath || selectedCollection === "about" || doc.metadata.draft === true;
 
+  showSchedule(value.schedule);
+  watchSchedule(value);
+  setLocked(locked);
   attachments.changed();
   status(value.version === 0 ? "새 초안" : "모든 변경사항 저장됨");
   view(false);
@@ -492,6 +536,8 @@ async function save(): Promise<void> {
       entry.language = documentLanguage(saved.document);
       entry.updated = saved.updated;
       entry.version = saved.version;
+      entry.schedule = saved.schedule;
+      showSchedule(saved.schedule);
       entry.contentHash = saved.contentHash;
       renderList();
     }
@@ -525,7 +571,7 @@ async function leave(): Promise<boolean> {
   }
 }
 function scheduleSave() {
-  if (!current) return;
+  if (!current || scheduled()) return;
   dirty = true;
   status(composer.isComposing() ? "작성 중…" : "저장 대기 중");
   clearTimeout(timer);
@@ -835,10 +881,11 @@ function renderList() {
       String(Boolean(current && (current.id === item.draft?.id || (item.path && current.document.sourcePath === item.path))))
     );
     button.append(label);
-    if (item.change) {
+    const badgeLabel = item.draft?.schedule ? scheduleLabel(item.draft.schedule) : item.change;
+    if (badgeLabel) {
       const badge = document.createElement("span");
       badge.className = "revision-label";
-      badge.textContent = item.change;
+      badge.textContent = badgeLabel;
       button.append(badge);
     }
     if (detail.textContent) button.append(detail);
@@ -999,7 +1046,7 @@ element("new-post").addEventListener(
 );
 
 async function attach(input: File | File[], target: "body" | "cover" | "img" | "profile.image" = "body") {
-  if (!current || locked || switching) return;
+  if (!current || locked || switching || scheduled()) return;
   const files = Array.isArray(input) ? input : [input];
   if (files.length > 2) throw new Error("한 번에 이미지를 두 장까지 선택해 주세요.");
   if (files.some((file) => !/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > IMAGE_LIMIT))
@@ -1143,7 +1190,22 @@ deleteDialog.addEventListener("close", () => {
     }
   })().catch(report);
 });
+element("cancel-schedule").addEventListener("click", () => {
+  if (locked || switching || !current || current.schedule?.state !== "pending") return;
+  const { id, version, schedule } = current;
+  void (async () => {
+    setLocked(true);
+    try {
+      showDraft(await api<Draft>(`/api/drafts/${id}/schedule`, { method: "DELETE", body: JSON.stringify({ version, due: schedule.due }) }));
+      status("예약을 취소했습니다.");
+      await refreshLibrary();
+    } finally {
+      setLocked(false);
+    }
+  })().catch(report);
+});
 element("publish").addEventListener("click", () => {
+  if (scheduled()) return;
   if (selectedCollection === "projects" && (!title.reportValidity() || !projectLink.reportValidity())) return;
   if (!current || locked || switching) return;
   const doc = read();
@@ -1175,17 +1237,32 @@ element("publish").addEventListener("click", () => {
     list.append(button);
   }
   dialog.querySelector<HTMLButtonElement>('button[value="publish"]')!.disabled = !!issues.length;
+  resetScheduleOptions(selectedCollection === "blog" && !issues.length);
   dialog.returnValue = "";
   dialog.showModal();
 });
 dialog.addEventListener("close", () => {
   if (dialog.returnValue !== "publish" || !current || locked) return;
-  if (publicationIssues(read(), posts).length) return;
+  if (publicationIssues(read(), posts).length || scheduled()) return;
+  const due = chosenTime();
   void (async () => {
     setLocked(true);
     try {
       await save();
       if (dirty) await save();
+      if (dirty) throw new Error("저장이 끝난 후 다시 시도해 주세요.");
+      if (due !== null) {
+        status("예약 중…");
+        const planned = await api<Draft>(`/api/drafts/${current!.id}/schedule`, {
+          method: "POST",
+          body: JSON.stringify({ version: current!.version, due }),
+        });
+        showDraft(planned);
+        element("schedule-status").scrollIntoView?.({ block: "center" });
+        status("발행을 예약했습니다.");
+        await refreshLibrary();
+        return;
+      }
       status("발행 중…");
       const result = await api<{ draft: Draft; workflowUrl: string; commit?: string }>(`/api/drafts/${current!.id}/publish`, {
         method: "POST",

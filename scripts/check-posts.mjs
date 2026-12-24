@@ -281,24 +281,10 @@ async function run() {
       continue;
     }
 
-    const isDraft = !strictMode && parseBoolean(getScalar(frontmatter, "draft"), false);
-
-    const requiredForPublished = ["title", "date", "description", "tags", "categories"];
-    const requiredForDraft = ["title", "date", "categories"];
-
-    const requiredFields = isDraft ? requiredForDraft : requiredForPublished;
-
+    const requiredFields = ["title", "date", "categories"];
     for (const requiredKey of requiredFields) {
       if (!hasMeaningfulField(frontmatter, requiredKey)) {
         errors.push(`${relativePath}: missing required frontmatter '${requiredKey}'`);
-      }
-    }
-
-    if (isDraft) {
-      for (const relaxedKey of ["description", "tags"]) {
-        if (!hasMeaningfulField(frontmatter, relaxedKey)) {
-          warnings.push(`${relativePath}: draft post is missing '${relaxedKey}'`);
-        }
       }
     }
 

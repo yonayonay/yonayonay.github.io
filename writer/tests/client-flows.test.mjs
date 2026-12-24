@@ -352,16 +352,17 @@ test("publication locks the selected document before saving and reopening then c
   assert.equal(ui.calls.filter((call) => call.path.endsWith("/publish")).length, 1);
 });
 
-test("clearing an explicit translation key and changing a draft language survive saving and update library filters", async () => {
+test("changing the shared blog slug and changing a draft language survive saving and update library filters", async () => {
   const ui = await setup();
   await ui.click("new-post");
-  ui.edit("translation-key", "custom-pair");
+  assert.equal(document.getElementById("translation-field").hidden, true);
+  ui.edit("slug", "custom-pair");
   await ui.click("save");
   assert.equal(ui.drafts.get("draft-1").document.metadata.translation_key, "custom-pair");
-  ui.edit("translation-key", "");
+  ui.edit("slug", "new-pair");
   ui.edit("content-language", "ko");
   await ui.click("save");
-  assert.ok(!("translation_key" in ui.drafts.get("draft-1").document.metadata));
+  assert.equal(ui.drafts.get("draft-1").document.metadata.translation_key, "new-pair");
   const filter = document.getElementById("language-filter");
   filter.value = "ko";
   filter.dispatchEvent(new dom.window.Event("change"));

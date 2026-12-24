@@ -20,7 +20,10 @@ def d1_sql(sql):
         db.executescript(sql)
         statements = []
         quote = lambda value: db.execute("SELECT quote(?)", (value,)).fetchone()[0]
-        for table in (*TABLES, "sessions"):
+        empty_tables = ["sessions"]
+        if db.execute("SELECT 1 FROM sqlite_schema WHERE name='publication_schedule'").fetchone():
+            empty_tables.append("publication_schedule")
+        for table in (*TABLES, *empty_tables):
             schema = db.execute("SELECT sql FROM sqlite_schema WHERE type='table' AND name=?", (table,)).fetchone()[0]
             statements.append(schema + ";")
             columns = db.execute(f'PRAGMA table_info("{table}")').fetchall()
@@ -59,6 +62,8 @@ def inspect_snapshot(sql):
             raise ValueError("Foreign key check failed")
         if db.execute("SELECT count(*) FROM sessions").fetchone()[0]:
             raise ValueError("A content backup must not contain login sessions")
+        if db.execute("SELECT 1 FROM sqlite_schema WHERE name='publication_schedule'").fetchone() and db.execute("SELECT 1 FROM publication_schedule").fetchone():
+            raise ValueError("A backup must not contain scheduled publication credentials")
         counts = {table: db.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0] for table in TABLES}
         for document, version in db.execute("SELECT document, version FROM drafts"):
             if not isinstance(json.loads(document), dict) or version < 1:
@@ -114,6 +119,9 @@ def export(remote):
     with output.open("a") as handle:
         handle.write("\nCREATE TABLE sessions (id TEXT PRIMARY KEY, token TEXT NOT NULL, csrf TEXT NOT NULL, expires INTEGER NOT NULL);\n")
         handle.write("CREATE INDEX sessions_expiry ON sessions(expires);\n")
+        # Restore an empty queue only for databases where this migration already ran.
+        if "0004_publication_schedule.sql" in output.read_text():
+            handle.write((ROOT / "writer/migrations/0004_publication_schedule.sql").read_text())
     output.chmod(0o600)
     original = output.read_text()
     summary = inspect_snapshot(original)

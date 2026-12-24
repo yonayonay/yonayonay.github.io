@@ -208,6 +208,21 @@ export async function publishPost(env: Env, token: string, doc: PostDocument, me
     otherDocuments.filter((post) => post.metadata.pinned === true && post.metadata.draft !== true).length >= MAX_PINNED_POSTS
   )
     throw new HttpError(422, PIN_LIMIT_MESSAGE);
+  // Older posts used a dated filename as the key. Match the other language
+  // before checking for conflicts, without rewriting any published files.
+  if (documentCollection(doc) === "blog" && !doc.sourcePath) {
+    const matches = otherDocuments.filter((post) => post.slug === doc.slug && documentLanguage(post) !== documentLanguage(doc));
+    if (
+      !matches.length &&
+      doc.metadata.translation_key === `${doc.date}-${doc.slug}` &&
+      !otherDocuments.some((post) => documentTranslationKey(post) === doc.metadata.translation_key)
+    )
+      doc = { ...doc, metadata: { ...doc.metadata, translation_key: doc.slug } };
+    else if (matches.length === 1 && documentTranslationKey(doc) === doc.slug)
+      doc = { ...doc, metadata: { ...doc.metadata, translation_key: documentTranslationKey(matches[0]) } };
+    else if (matches.length > 1 && !matches.some((post) => documentTranslationKey(post) === documentTranslationKey(doc)))
+      throw new HttpError(409, "다른 언어에 같은 주소가 여러 개 있습니다. 원본에서 번역 추가를 선택해 주세요.");
+  }
   // Languages may share a slug; each language must have only one version of a translation group.
   for (const candidate of otherDocuments) {
     if (documentLanguage(candidate) !== documentLanguage(doc)) continue;

@@ -169,7 +169,8 @@ before(async () => {
   const migration =
     (await readFile("migrations/0001_writer.sql", "utf8")) +
     (await readFile("migrations/0002_draft_trash.sql", "utf8")) +
-    (await readFile("migrations/0003_media_chunks.sql", "utf8"));
+    (await readFile("migrations/0003_media_chunks.sql", "utf8")) +
+    (await readFile("migrations/0004_publication_schedule.sql", "utf8"));
   await db.batch(
     migration
       .split(";")
@@ -1029,7 +1030,7 @@ test("English translations may share a Korean slug, while duplicate translation 
       title: "English translation",
       date: original.date,
       slug: original.slug,
-      metadata: { lang: "en", translation_key: original.metadata.translation_key },
+      metadata: { lang: "en" },
     })
   );
   const published = await request(`/api/drafts/${english.id}/publish`, { method: "POST", data: { version: english.version } });
@@ -1037,6 +1038,7 @@ test("English translations may share a Korean slug, while duplicate translation 
   const result = await published.json();
   assert.equal(result.path, "_posts/en/study-log/dev/2026-01-01-existing.md");
   assert.equal(result.draft.document.metadata.lang, "en");
+  assert.equal(result.draft.document.metadata.translation_key, original.metadata.translation_key);
   const duplicate = await create(document({ metadata: { lang: "ko", translation_key: original.metadata.translation_key } }));
   calls = [];
   assert.equal((await request(`/api/drafts/${duplicate.id}/publish`, { method: "POST", data: { version: duplicate.version } })).status, 409);
@@ -1358,6 +1360,57 @@ test("books and projects can be unpublished without changing their body or delet
       [path]
     );
   }
+});
+
+test("scheduled publication checks the saved version, prevents edits and runs only once with optional fields blank", async () => {
+  const value = await create(document({ slug: "scheduled-example", tags: [], description: "" }));
+  const url = "/api/drafts/" + value.id;
+  const schedule = (due, version = value.version, method = "POST") => request(url + "/schedule", { method, data: { version, due } });
+  const worker = await mf.getWorker();
+  const run = () => worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() });
+  const db = await mf.getD1Database("DB");
+  const job = () => db.prepare("SELECT * FROM publication_schedule WHERE draft_id=?").bind(value.id).first();
+  calls = [];
+  assert.equal((await schedule(Date.now() - 1000)).status, 422);
+  const later = Date.now() + 3600000;
+  assert.equal((await schedule(later, 0)).status, 409);
+  assert.equal((await schedule(later)).status, 200);
+  assert.equal((await schedule(later)).status, 409);
+  assert.equal((await request(url, { method: "PUT", data: { version: value.version, document: value.document } })).status, 409);
+  assert.equal((await request(url, { method: "DELETE", data: { version: value.version } })).status, 409);
+  assert.equal((await request(url + "/publish", { method: "POST", data: { version: value.version } })).status, 409);
+  const planned = await (await request(url)).json();
+  assert.deepEqual(planned.schedule, { state: "pending", due: later });
+  assert.ok(!(await job()).credential.includes("test-github-token"));
+  await run();
+  assert.equal(calls.length, 0);
+  assert.equal((await schedule(later + 1, value.version, "DELETE")).status, 409);
+  assert.equal((await schedule(later, value.version, "DELETE")).status, 200);
+  assert.equal(await job(), null);
+  assert.equal((await schedule(Date.now() + 500)).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  await Promise.all([run(), run()]);
+  await run();
+  assert.equal(await job(), null);
+  const commits = calls.filter((c) => c.path.endsWith("/git/commits"));
+  assert.equal(commits.length, 1);
+  const content = calls.find((c) => c.path.endsWith("/git/blobs")).data.content;
+  assert.match(content, /translation_key: scheduled-example/);
+  assert.doesNotMatch(content, /^(description|tags):/m);
+  assert.ok((await (await request(url)).json()).document.sourcePath);
+});
+
+test("a failed schedule retains the draft and discards the credential", async () => {
+  const value = await create(document({ slug: "existing", date: "2026-01-01", metadata: { lang: "ko" } }));
+  const url = "/api/drafts/" + value.id;
+  assert.equal((await request(url + "/schedule", { method: "POST", data: { version: value.version, due: Date.now() + 500 } })).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  await (await mf.getWorker()).scheduled({ cron: "* * * * *", scheduledTime: Date.now() });
+  const after = await (await request(url)).json();
+  assert.equal(after.schedule.state, "failed");
+  assert.equal(after.document.body, value.document.body);
+  const db = await mf.getD1Database("DB");
+  assert.equal((await db.prepare("SELECT credential FROM publication_schedule WHERE draft_id=?").bind(value.id).first()).credential, null);
 });
 
 test("logout invalidates the server session", async () => {

@@ -89,7 +89,14 @@ export function contentImages(metadata: Record<string, unknown>): string[] {
   );
 }
 
+export interface PublicationSchedule {
+  due: number;
+  state: "pending" | "running" | "failed";
+  error?: string;
+}
+
 export interface Draft {
+  schedule?: PublicationSchedule;
   id: string;
   document: PostDocument;
   version: number;
@@ -227,10 +234,7 @@ export function documentLanguage(doc: PostDocument): ContentLanguage {
 }
 export function documentTranslationKey(doc: PostDocument): string {
   if (!doc.sourcePath && !doc.slug && !doc.metadata.translation_key) return "";
-  return contentTranslationKey(
-    doc.metadata,
-    doc.sourcePath ?? (documentCollection(doc) === "blog" ? `${doc.date}-${doc.slug}.md` : `${doc.slug}.md`)
-  );
+  return contentTranslationKey(doc.metadata, doc.sourcePath ?? `${doc.slug}.md`);
 }
 export function translationDraft(source: PostDocument): PostDocument {
   if (!source.sourcePath || documentCollection(source) === "about") throw new HttpError(400, "발행된 글을 열어 번역본을 추가해 주세요.");
@@ -240,6 +244,7 @@ export function translationDraft(source: PostDocument): PostDocument {
   for (const key of ["canonical", "canonical_url", "external_source", "draft", "last_updated", "pinned"])
     delete (metadata as Record<string, unknown>)[key];
   if (documentCollection(source) !== "projects") delete (metadata as Record<string, unknown>).redirect;
+  if (documentCollection(source) === "blog") delete (metadata as Record<string, unknown>).slug;
   if (documentCollection(source) === "books") delete (metadata as Record<string, unknown>).date;
   return {
     ...source,
@@ -308,8 +313,8 @@ export function validateDocument(value: unknown, publishing = false): PostDocume
     throw new HttpError(422, "소개 페이지 언어와 원본 경로가 일치하지 않습니다.");
   if (publishing) {
     if (!doc.title.trim()) throw new HttpError(422, "제목을 입력해 주세요.");
-    if (collection === "blog" && (!doc.description.trim() || !doc.body.trim() || !doc.tags.some((tag) => tag.trim()))) {
-      throw new HttpError(422, "발행하려면 제목, 요약, 본문, 태그를 입력해 주세요.");
+    if (collection === "blog" && !doc.body.trim()) {
+      throw new HttpError(422, "본문을 입력해 주세요.");
     }
     const parsedDate = new Date(`${doc.date}T00:00:00Z`);
     if (
@@ -347,6 +352,8 @@ export function renderPost(doc: PostDocument, mediaPaths: Map<string, string> = 
   if (collection === "blog" || doc.description.trim() || "description" in metadata) metadata.description = doc.description.trim();
   if (collection === "blog" || doc.tags.length || "tags" in metadata) metadata.tags = doc.tags;
   if (collection === "blog") {
+    if (!doc.description.trim()) delete metadata.description;
+    if (!doc.tags.length) delete metadata.tags;
     metadata.date = doc.date;
     const folderCategory = doc.sourcePath ? sourceCategory(doc.sourcePath) : undefined;
     const previousCategory = doc.metadata.category_override === true ? list(doc.metadata.categories)[0] : folderCategory;

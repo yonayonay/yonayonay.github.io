@@ -102,6 +102,18 @@ Trash requires migration `0002_draft_trash.sql` before deploying the updated Wor
 
 ## Post editor
 
+Blog summaries and tags are optional. The post slug doubles as the translation key. When the other language already has a unique post with that slug, the editor can link to its legacy key without rewriting the original.
+
+### Scheduling blog posts
+
+In **발행하기**, enable **예약 발행**, choose a future time in the displayed device time zone and press **예약하기**. The post date stays separate. The entry remains in its current list with a schedule badge. Use **예약 취소** before editing or changing the time. Once the Worker claims the job, cancellation is unavailable.
+
+Apply `0004_publication_schedule.sql` before deploying the Worker. The minute trigger processes up to three due jobs in order. GitHub Actions and Pages deployment follow the commit. A failed job leaves the working copy available and displays an error. Check the repository before retrying an interrupted write.
+
+Each job holds an encrypted copy of the GitHub authorization bound to the repository, owner, draft version, content and due time. Logging out leaves that job active. Cancellation, completion or failure clears its credential. Revoking GitHub access or rotating the session secret invalidates pending authorizations. Content backups exclude jobs and credentials. After restoring a backup, review the drafts and schedule them again.
+
+### Translation and editing
+
 After publishing the original, **다른 언어 버전 추가** creates a separate translation draft with the original body, image positions, and cover references intact.
 Translate the title, summary, body, tags, and image captions before publishing. Shared public images need no additional upload; unpublished attachments must
 be published in the original first. Existing translation drafts are left untouched.

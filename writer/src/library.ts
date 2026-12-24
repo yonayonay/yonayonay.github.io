@@ -1,7 +1,10 @@
+import type { PublicationSchedule } from "./model";
+
 export const tabs = ["draft", "post", "unpublished", "trash", "orphan"] as const;
 export type LibraryTab = (typeof tabs)[number];
 
 export interface DraftSummary {
+  schedule?: PublicationSchedule;
   id: string;
   title: string;
   sourcePath: string | null;
