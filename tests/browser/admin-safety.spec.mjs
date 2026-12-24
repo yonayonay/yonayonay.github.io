@@ -176,6 +176,41 @@ test("admin schedules and cancels a blog draft in local time on mobile and deskt
   }
 });
 
+test("admin confirms both translations and cancels a joint schedule from the other language", async ({ page }) => {
+  await login(page);
+  await newArticle(page, "joint-english");
+  await page.locator("#content-language").selectOption("en");
+  await page.locator("#slug").fill("joint-korean");
+  await page.locator("#save").click();
+  await expect(page.locator("#save-status")).toHaveText("모든 변경사항 저장됨");
+  await newArticle(page, "joint-korean");
+  await page.locator("#content-language").selectOption("ko");
+  const item = (name) => page.locator("#post-list button").filter({ hasText: name });
+  for (const width of [320, 390, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    const title = await page.locator("#title").inputValue();
+    const other = title === "joint-korean" ? "joint-english" : "joint-korean";
+    await page.locator("#publish").click();
+    await page.locator("#schedule-toggle").check();
+    await expect(page.locator("#schedule-target")).toContainText(other);
+    await expect(page.locator("#schedule-target")).toContainText("비공개 초안");
+    expect(await page.locator("#publish-dialog").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+    await page.getByRole("button", { name: "두 글 예약하기" }).click();
+    await expect(page.locator("#schedule-message")).toContainText("한·영 동시 발행 예약");
+    await expect(item(title)).toContainText("한·영 동시 발행 예약");
+    await expect(item(other)).toContainText("한·영 동시 발행 예약");
+    if (!(await page.locator("#library").isVisible())) await page.locator("#library-toggle").click();
+    await item(other).click();
+    await expect(page.locator("#title")).toHaveValue(other);
+    await expect(page.locator("#title")).toBeDisabled();
+    await page.getByRole("button", { name: "두 글 예약 취소" }).click();
+    await expect(page.locator("#title")).toBeEditable();
+    await expect(item(title)).not.toContainText("발행 예약");
+    await expect(item(other)).not.toContainText("발행 예약");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
+  }
+});
+
 test("admin shows language dropdowns and explains the shared notice limit without pinning a post", async ({ page }) => {
   await page.route("**/api/posts?collection=blog", (route) =>
     route.fulfill({

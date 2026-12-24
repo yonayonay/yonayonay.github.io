@@ -172,7 +172,8 @@ before(async () => {
     (await readFile("migrations/0001_writer.sql", "utf8")) +
     (await readFile("migrations/0002_draft_trash.sql", "utf8")) +
     (await readFile("migrations/0003_media_chunks.sql", "utf8")) +
-    (await readFile("migrations/0004_publication_schedule.sql", "utf8"));
+    (await readFile("migrations/0004_publication_schedule.sql", "utf8")) +
+    (await readFile("migrations/0005_translation_schedule.sql", "utf8"));
   await db.batch(
     migration
       .split(";")
@@ -1070,6 +1071,8 @@ test("English translations may share a Korean slug, while duplicate translation 
   assert.equal(result.path, "_posts/en/study-log/dev/2026-01-01-existing.md");
   assert.equal(result.draft.document.metadata.lang, "en");
   assert.equal(result.draft.document.metadata.translation_key, original.metadata.translation_key);
+  // The mock repository doesn't retain this publication in the next test.
+  assert.equal((await request(`/api/drafts/${english.id}`, { method: "DELETE", data: { version: result.draft.version } })).status, 200);
   const duplicate = await create(document({ metadata: { lang: "ko", translation_key: original.metadata.translation_key } }));
   calls = [];
   assert.equal((await request(`/api/drafts/${duplicate.id}/publish`, { method: "POST", data: { version: duplicate.version } })).status, 409);
@@ -1414,7 +1417,7 @@ test("scheduled publication checks the saved version, prevents edits and runs on
   assert.deepEqual(planned.schedule, { state: "pending", due: later });
   assert.ok(!(await job()).credential.includes("test-github-token"));
   await run();
-  assert.equal(calls.length, 0);
+  assert.ok(!calls.some((call) => call.path.includes("/git/") && call.method !== "GET"));
   assert.equal((await schedule(later + 1, value.version, "DELETE")).status, 409);
   assert.equal((await schedule(later, value.version, "DELETE")).status, 200);
   assert.equal(await job(), null);
@@ -1506,7 +1509,7 @@ test("a scheduled working copy keeps a paired pin update but still rejects a cha
   await db.prepare("INSERT INTO drafts(id,document,updated) VALUES(?,?,?)").bind(id, JSON.stringify(doc), new Date().toISOString()).run();
   const url = "/api/drafts/" + id;
   const schedule = await request(url + "/schedule", { method: "POST", data: { version: 1, due: Date.now() + 500 } });
-  assert.equal(schedule.status, 200);
+  assert.equal(schedule.status, 200, await schedule.clone().text());
   sourceRevision = "9".repeat(40);
   sourceBlob = existing.replace("lang: ko", "lang: ko\npinned: true");
   await new Promise((resolve) => setTimeout(resolve, 550));
@@ -1523,6 +1526,135 @@ test("a scheduled working copy keeps a paired pin update but still rejects a cha
   calls = [];
   assert.equal((await request("/api/drafts/" + other + "/publish", { method: "POST", data: { version: 1 } })).status, 409);
   assert.equal(calls.filter((call) => call.method === "PATCH").length, 0);
+});
+
+const schedulePath = (row) => "/api/drafts/" + row.id + "/schedule";
+const previewSchedule = async (row) => (await request(schedulePath(row))).json();
+const plan = (row, due, peer, method = "POST") => request(schedulePath(row), { method, data: { version: row.version, due, peer } });
+const readDraft = async (row) => (await request("/api/drafts/" + row.id)).json();
+
+test("linked drafts can be booked and cancelled from either language and publish exactly once together", async () => {
+  const ko = await create(document({ title: "동시 발행", slug: "scheduled-ko", metadata: { lang: "ko", translation_key: "scheduled-pair" } }));
+  const en = await create(
+    document({ title: "Joint publication", slug: "scheduled-en", metadata: { lang: "en", translation_key: "scheduled-pair", pinned: true } })
+  );
+  const later = Date.now() + 3600000;
+  const { peer } = await previewSchedule(ko);
+  assert.equal(peer.id, en.id);
+  assert.equal(peer.title, en.document.title);
+  assert.equal(peer.status, "draft");
+  assert.equal((await plan(ko, later)).status, 409);
+  assert.equal((await plan(ko, later, { ...peer, version: 0 })).status, 409);
+  const response = await plan(ko, later, peer);
+  assert.equal(response.status, 200, await response.clone().text());
+  for (const row of [ko, en]) {
+    assert.deepEqual((await readDraft(row)).schedule, { state: "pending", due: later, paired: true });
+    assert.equal((await request("/api/drafts/" + row.id, { method: "DELETE", data: { version: row.version } })).status, 409);
+    assert.equal((await request("/api/drafts/" + row.id + "/publish", { method: "POST", data: { version: row.version } })).status, 409);
+  }
+  assert.equal((await plan(en, later, undefined, "DELETE")).status, 200);
+  for (const row of [ko, en]) assert.equal((await readDraft(row)).schedule, undefined);
+  const reverse = await previewSchedule(en);
+  assert.equal(reverse.peer.id, ko.id);
+  assert.equal((await plan(en, Date.now() + 500, reverse.peer)).status, 200);
+  calls = [];
+  await new Promise((resolve) => setTimeout(resolve, 560));
+  const worker = await mf.getWorker();
+  const run = () => worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() });
+  await Promise.all([run(), run()]);
+  await run();
+  const trees = calls.filter((c) => c.path.endsWith("/git/trees") && c.method === "POST");
+  assert.equal(trees.length, 1);
+  assert.equal(trees[0].data.tree.length, 2);
+  assert.equal(calls.filter((c) => c.path.endsWith("/git/commits")).length, 1);
+  assert.equal(calls.filter((c) => c.method === "PATCH").length, 1);
+  for (const row of [ko, en]) {
+    const saved = await readDraft(row);
+    assert.equal(saved.schedule, undefined);
+    assert.equal(saved.document.title, row.document.title);
+    assert.equal(saved.document.metadata.lang, row.document.metadata.lang);
+    assert.equal(saved.document.metadata.pinned, true);
+    assert.ok(trees[0].data.tree.some((entry) => entry.path === saved.document.sourcePath));
+  }
+});
+
+test("incomplete or conflicting translations never release just one language", async () => {
+  const ko = await create(document({ slug: "missing-asset-pair", metadata: { lang: "ko" } }));
+  const en = await create(document({ title: "", slug: ko.document.slug, metadata: { lang: "en" } }));
+  assert.equal((await request(schedulePath(ko))).status, 422);
+  const updated = await (
+    await request("/api/drafts/" + en.id, {
+      method: "PUT",
+      data: { version: en.version, document: { ...en.document, title: "Translation", body: "![broken](/assets/img/no-such-image.png)" } },
+    })
+  ).json();
+  const { peer } = await previewSchedule(ko);
+  assert.equal(peer.version, updated.version);
+  assert.equal((await plan(ko, Date.now() + 500, peer)).status, 200);
+  calls = [];
+  await new Promise((resolve) => setTimeout(resolve, 560));
+  await (await mf.getWorker()).scheduled({ cron: "* * * * *", scheduledTime: Date.now() });
+  assert.ok(!calls.some((c) => c.path.includes("/git/") && c.method !== "GET"));
+  const db = await mf.getD1Database("DB");
+  for (const row of [ko, updated]) {
+    const saved = await readDraft(row);
+    assert.equal(saved.schedule.state, "failed");
+    assert.match(saved.schedule.error, /이미지/);
+    assert.equal(saved.document.body, row.document.body);
+    assert.equal((await db.prepare("SELECT credential FROM publication_schedule WHERE draft_id=?").bind(row.id).first()).credential, null);
+  }
+});
+
+test("a legacy translation with no changes stays live and a private revision requires renewed confirmation", async () => {
+  const path = "_posts/en/study-log/dev/2026-01-01-joint-legacy.md";
+  sourceBlob = existing.replace("lang: ko", "lang: en").replace("slug: existing", "slug: joint-legacy");
+  noticeSources.set(path, sourceBlob);
+  const ko = await create(document({ slug: "joint-legacy", metadata: { lang: "ko", translation_key: "joint-legacy" } }));
+  const en = await (await request("/api/posts/open", { method: "POST", data: { path } })).json();
+  assert.deepEqual(await previewSchedule(ko), { version: ko.version, alreadyPublished: true });
+  const saveRevision = async (row, body) =>
+    (await request("/api/drafts/" + row.id, { method: "PUT", data: { version: row.version, document: { ...row.document, body } } })).json();
+  const saved = await saveRevision(en, "A new revision.");
+  const { peer } = await previewSchedule(ko);
+  assert.equal(peer.status, "revision");
+  assert.equal(peer.id, saved.id);
+  assert.equal(peer.version, saved.version);
+  const newer = await saveRevision(saved, "A later revision.");
+  assert.equal((await plan(ko, Date.now() + 60000, peer)).status, 409);
+  assert.equal((await readDraft(ko)).schedule, undefined);
+  assert.equal((await readDraft(newer)).schedule, undefined);
+  assert.equal((await plan(ko, Date.now() + 500, (await previewSchedule(ko)).peer)).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 560));
+  await (await mf.getWorker()).scheduled({ cron: "* * * * *", scheduledTime: Date.now() });
+  const result = await readDraft(ko);
+  assert.equal(result.schedule, undefined);
+  assert.equal(result.document.metadata.translation_key, en.document.metadata.translation_key);
+  assert.match((await readDraft(newer)).document.body, /A later revision/);
+});
+
+test("a repository-only unpublished translation is queued only after confirmation", async () => {
+  const path = "_posts/en/study-log/dev/2026-01-01-joint-hidden.md";
+  noticeSources.set(
+    path,
+    existing.replace("lang: ko", "lang: en\ndraft: true\ntranslation_key: joint-hidden").replace("slug: existing", "slug: joint-hidden")
+  );
+  const ko = await create(document({ slug: "joint-hidden", metadata: { lang: "ko" } }));
+  const { peer } = await previewSchedule(ko);
+  assert.equal(peer.status, "unpublished");
+  assert.equal(peer.version, 0);
+  const db = await mf.getD1Database("DB");
+  const copy = () => db.prepare("SELECT id FROM drafts WHERE json_extract(document,'$.sourcePath')=?").bind(path).first();
+  assert.equal((await plan(ko, Date.now() - 1000, peer)).status, 422);
+  assert.equal(await copy(), null);
+  assert.equal((await plan(ko, Date.now() + 500, peer)).status, 200);
+  const en = await copy();
+  assert.equal((await readDraft(en)).schedule.paired, true);
+  await new Promise((resolve) => setTimeout(resolve, 560));
+  await (await mf.getWorker()).scheduled({ cron: "* * * * *", scheduledTime: Date.now() });
+  const result = await readDraft(en);
+  assert.equal(result.schedule, undefined);
+  assert.equal(result.document.sourcePath, path);
+  assert.equal(result.document.metadata.draft, undefined);
 });
 
 test("logout invalidates the server session", async () => {

@@ -124,7 +124,13 @@ const mf = new Miniflare(
   })
 );
 const db = await mf.getD1Database("DB");
-for (const name of ["0001_writer.sql", "0002_draft_trash.sql", "0003_media_chunks.sql", "0004_publication_schedule.sql"]) {
+for (const name of [
+  "0001_writer.sql",
+  "0002_draft_trash.sql",
+  "0003_media_chunks.sql",
+  "0004_publication_schedule.sql",
+  "0005_translation_schedule.sql",
+]) {
   const sql = await readFile(`writer/migrations/${name}`, "utf8");
   await db.batch(
     sql

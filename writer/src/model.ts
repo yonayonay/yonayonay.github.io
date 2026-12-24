@@ -89,7 +89,13 @@ export function contentImages(metadata: Record<string, unknown>): string[] {
   );
 }
 
+export interface SchedulePreview {
+  version: number;
+  peer?: { id: string; version: number; language: string; title: string; updated: string; status: "revision" | "unpublished" | "draft" };
+  alreadyPublished?: boolean;
+}
 export interface PublicationSchedule {
+  paired?: boolean;
   due: number;
   state: "pending" | "running" | "failed";
   error?: string;

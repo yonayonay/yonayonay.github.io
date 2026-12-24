@@ -120,8 +120,10 @@ def export(remote):
         handle.write("\nCREATE TABLE sessions (id TEXT PRIMARY KEY, token TEXT NOT NULL, csrf TEXT NOT NULL, expires INTEGER NOT NULL);\n")
         handle.write("CREATE INDEX sessions_expiry ON sessions(expires);\n")
         # Restore an empty queue only for databases where this migration already ran.
-        if "0004_publication_schedule.sql" in output.read_text():
-            handle.write((ROOT / "writer/migrations/0004_publication_schedule.sql").read_text())
+        exported = output.read_text()
+        for name in ("0004_publication_schedule.sql", "0005_translation_schedule.sql"):
+            if name in exported:
+                handle.write((ROOT / "writer/migrations" / name).read_text())
     output.chmod(0o600)
     original = output.read_text()
     summary = inspect_snapshot(original)

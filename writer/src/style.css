@@ -1245,6 +1245,22 @@ dialog::backdrop {
     padding: 1.15rem;
   }
 }
+@media (max-height: 780px) {
+  #publish-dialog:has(#schedule-toggle:checked) {
+    padding: 0.9rem;
+    max-height: 96dvh;
+    line-height: 1.45;
+  }
+  #publish-dialog:has(#schedule-toggle:checked) .eyebrow {
+    display: none;
+  }
+  #publish-dialog:has(#schedule-toggle:checked) :is(h2, p) {
+    margin-block: 0.5rem;
+  }
+  #publish-dialog:has(#schedule-toggle:checked) #schedule-fields p {
+    margin: 0;
+  }
+}
 #schedule-options {
   margin-block: 0.75rem;
   padding: 0.65rem 0.9rem;
@@ -1275,6 +1291,13 @@ dialog::backdrop {
 #schedule-fields p {
   margin: 0;
   word-break: keep-all;
+}
+#schedule-target {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.5rem;
 }
 #schedule-time {
   min-width: 0;

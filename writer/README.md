@@ -106,13 +106,15 @@ Blog summaries and tags are optional. The post slug doubles as the translation k
 
 ### Pinned translations
 
-Publishing a change to **공지** updates both published languages with the same translation key in one commit. The pair occupies one of the five slots. New translations inherit the existing notice setting unless you choose otherwise. The editor preserves the other language’s private edits and keeps unpublished translations private. The same rules apply at scheduled publication time.
+Publishing a change to **공지** updates both published languages with the same translation key in one commit. The pair occupies one of the five slots. New translations inherit the existing notice setting unless you choose otherwise. When publishing immediately, the editor preserves the other language’s private edits and keeps unpublished translations private.
 
 ### Scheduling blog posts
 
 In **발행하기**, enable **예약 발행**, choose a future time in the displayed device time zone and press **예약하기**. The post date stays separate. The entry remains in its current list with a schedule badge. Use **예약 취소** before editing or changing the time. Once the Worker claims the job, cancellation is unavailable.
 
-Apply `0004_publication_schedule.sql` before deploying the Worker. The minute trigger processes up to three due jobs in order. GitHub Actions and Pages deployment follow the commit. A failed job leaves the working copy available and displays an error. Check the repository before retrying an interrupted write.
+When Korean and English drafts share a translation key (the same post slug for new posts), either language can start a joint schedule. Review the second title, status and saved time before pressing **두 글 예약하기**. This includes a linked unpublished post or saved revision. A public translation with no changes stays live. Both scheduled versions are locked. **두 글 예약 취소** from either language releases both. A single commit publishes both languages with the initiating post’s notice setting. A validation error blocks both.
+
+Apply migrations through `0005_translation_schedule.sql` before deploying the Worker. Existing single schedules remain single until cancelled and booked again. The minute trigger processes up to three due jobs in order. GitHub Actions and Pages deployment follow the commit. A failed job leaves the working copy available and displays an error. Check the repository before retrying an interrupted write.
 
 Each job holds an encrypted copy of the GitHub authorization bound to the repository, owner, draft version, content and due time. Logging out leaves that job active. Cancellation, completion or failure clears its credential. Revoking GitHub access or rotating the session secret invalidates pending authorizations. Content backups exclude jobs and credentials. After restoring a backup, review the drafts and schedule them again.
 

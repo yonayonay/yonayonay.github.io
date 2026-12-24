@@ -9,6 +9,7 @@ import {
   profileMetadata,
   renderPost,
   type Draft,
+  type SchedulePreview,
   type PostDocument,
   type ContentCollection,
 } from "./model";
@@ -28,7 +29,15 @@ import "./style.css";
 import editor from "./editor.html?raw";
 
 if (!document.getElementById("workspace")) document.body.insertAdjacentHTML("afterbegin", editor);
-const { chosenTime, resetScheduleOptions, scheduleLabel, showSchedule } = scheduleControls();
+const { chosenTime, resetScheduleOptions, scheduleLabel, showSchedule, schedulePlan } = scheduleControls(async () => {
+  await save();
+  if (dirty) await save();
+  if (!current || dirty || !current.version) throw new Error("초안 저장 후 다시 시도해 주세요.");
+  const { id, version } = current;
+  const plan = await api<SchedulePreview>(`/api/drafts/${id}/schedule`);
+  if (current?.id !== id || current.version !== version || plan.version !== version) throw new Error("초안이 변경되었습니다. 다시 열어 주세요.");
+  return plan;
+});
 const library = element("library");
 const libraryToggle = element<HTMLButtonElement>("library-toggle");
 const libraryPreference = "writer.library-collapsed";
@@ -1251,7 +1260,7 @@ element("cancel-schedule").addEventListener("click", () => {
     setLocked(true);
     try {
       showDraft(await api<Draft>(`/api/drafts/${id}/schedule`, { method: "DELETE", body: JSON.stringify({ version, due: schedule.due }) }));
-      status("예약을 취소했습니다.");
+      status(schedule.paired ? "두 글의 예약을 취소했습니다." : "예약을 취소했습니다.");
       await refreshLibrary();
     } finally {
       setLocked(false);
@@ -1294,6 +1303,7 @@ element("publish").addEventListener("click", () => {
     list.append(button);
   }
   dialog.querySelector<HTMLButtonElement>('button[value="publish"]')!.disabled = !!issues.length;
+  if (selectedCollection === "blog") element("publish-heading").textContent = "이 글을 발행할까요?";
   resetScheduleOptions(selectedCollection === "blog" && !issues.length);
   dialog.returnValue = "";
   dialog.showModal();
@@ -1302,6 +1312,8 @@ dialog.addEventListener("close", () => {
   if (dialog.returnValue !== "publish" || !current || locked) return;
   if (publicationIssues(read(), posts).length || scheduled()) return;
   const due = chosenTime();
+  const plan = schedulePlan();
+  if (due !== null && !plan) return;
   void (async () => {
     setLocked(true);
     try {
@@ -1312,11 +1324,11 @@ dialog.addEventListener("close", () => {
         status("예약 중…");
         const planned = await api<Draft>(`/api/drafts/${current!.id}/schedule`, {
           method: "POST",
-          body: JSON.stringify({ version: current!.version, due }),
+          body: JSON.stringify({ version: plan!.version, due, peer: plan!.peer && { id: plan!.peer.id, version: plan!.peer.version } }),
         });
         showDraft(planned);
         element("schedule-status").scrollIntoView?.({ block: "center" });
-        status("발행을 예약했습니다.");
+        status(planned.schedule?.paired ? "두 글의 발행을 예약했습니다." : "발행을 예약했습니다.");
         await refreshLibrary();
         return;
       }
