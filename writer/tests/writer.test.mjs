@@ -112,6 +112,8 @@ before(async () => {
           });
         if (url.pathname.endsWith(`/git/blobs/${sourceRevision}`))
           return json({ content: Buffer.from(sourceBlob).toString("base64"), size: Buffer.byteLength(sourceBlob) });
+        if (url.pathname.endsWith(`/git/blobs/${originalSha}`))
+          return json({ content: Buffer.from(existing).toString("base64"), size: Buffer.byteLength(existing) });
         if (url.pathname.endsWith(`/git/blobs/${settingsSha}`)) {
           const content = JSON.stringify(configuredSettings);
           return json({ content: Buffer.from(content).toString("base64"), size: content.length });
@@ -1440,6 +1442,87 @@ test("a failed schedule retains the draft and discards the credential", async ()
   assert.equal(after.document.body, value.document.body);
   const db = await mf.getD1Database("DB");
   assert.equal((await db.prepare("SELECT credential FROM publication_schedule WHERE draft_id=?").bind(value.id).first()).credential, null);
+});
+
+test("paired pin conflicts leave both drafts intact and never publish the peer's private edits", async () => {
+  const path = "_posts/en/study-log/dev/2026-01-01-pin-peer.md";
+  sourceBlob = existing.replace("lang: ko", "lang: en\ntranslation_key: paired-example").replace("slug: existing", "slug: pin-peer");
+  noticeSources.set(path, sourceBlob);
+  const peer = await (await request("/api/posts/open", { method: "POST", data: { path } })).json();
+  const url = "/api/drafts/" + peer.id;
+  const privateCopy = { ...peer.document, body: "Private text", metadata: { ...peer.document.metadata, private_note: "private metadata" } };
+  const saved = await (await request(url, { method: "PUT", data: { version: peer.version, document: privateCopy } })).json();
+  const doc = await create(document({ metadata: { lang: "ko", translation_key: "paired-example", pinned: true } }));
+  const publish = () => request("/api/drafts/" + doc.id + "/publish", { method: "POST", data: { version: doc.version } });
+  failBranch = true;
+  try {
+    assert.equal((await publish()).status, 409);
+  } finally {
+    failBranch = false;
+  }
+  assert.deepEqual((await (await request(url)).json()).document, privateCopy);
+  calls = [];
+  const result = await publish();
+  assert.equal(result.status, 200, await result.clone().text());
+  assert.equal(calls.filter((call) => call.method === "PATCH").length, 1);
+  const tree = calls.find((call) => call.method === "POST" && call.path.endsWith("/git/trees")).data.tree;
+  assert.equal(tree.length, 2);
+  const writes = calls.filter((call) => call.method === "POST" && call.path.endsWith("/git/blobs"));
+  for (const write of writes) {
+    assert.match(write.data.content, /^pinned: true$/m);
+    assert.doesNotMatch(write.data.content, /Private text|private metadata/);
+  }
+  const after = await (await request(url)).json();
+  assert.equal(after.version, saved.version + 1);
+  assert.equal(after.document.body, privateCopy.body);
+  assert.equal(after.document.metadata.private_note, "private metadata");
+  assert.equal(after.document.metadata.pinned, true);
+  assert.equal(after.document.sourceSha, tree.find((file) => file.path === path).sha);
+  assert.equal((await request(url, { method: "PUT", data: { version: saved.version, document: privateCopy } })).status, 409);
+});
+
+test("a new translation inherits its published peer's pin and unpublished peers stay private", async () => {
+  const path = "_posts/en/study-log/dev/2026-01-01-pinned-source.md";
+  const content = existing
+    .replace("lang: ko", "lang: en\ntranslation_key: linked-test\npinned: true")
+    .replace("slug: existing", "slug: pinned-source");
+  for (const draft of [false, true]) {
+    noticeSources.set(path, draft ? content.replace("pinned: true", "draft: true") : content);
+    const doc = await create(document({ metadata: { lang: "ko", translation_key: "linked-test", ...(draft ? { pinned: true } : {}) } }));
+    calls = [];
+    const response = await request("/api/drafts/" + doc.id + "/publish", { method: "POST", data: { version: doc.version } });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).draft.document.metadata.pinned, true);
+    const tree = calls.find((call) => call.method === "POST" && call.path.endsWith("/git/trees")).data.tree;
+    assert.equal(tree.length, 1);
+    assert.notEqual(tree[0].path, path);
+  }
+});
+
+test("a scheduled working copy keeps a paired pin update but still rejects a changed source body", async () => {
+  const db = await mf.getD1Database("DB");
+  const id = crypto.randomUUID();
+  const doc = { ...model.parsePost(existing, sourcePath, originalSha), body: "Text for scheduled publication." };
+  await db.prepare("INSERT INTO drafts(id,document,updated) VALUES(?,?,?)").bind(id, JSON.stringify(doc), new Date().toISOString()).run();
+  const url = "/api/drafts/" + id;
+  const schedule = await request(url + "/schedule", { method: "POST", data: { version: 1, due: Date.now() + 500 } });
+  assert.equal(schedule.status, 200);
+  sourceRevision = "9".repeat(40);
+  sourceBlob = existing.replace("lang: ko", "lang: ko\npinned: true");
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  calls = [];
+  await (await mf.getWorker()).scheduled({ cron: "* * * * *", scheduledTime: Date.now() });
+  const after = await (await request(url)).json();
+  assert.equal(after.schedule, undefined);
+  assert.equal(after.document.metadata.pinned, true);
+  assert.match(after.document.body, /Text for scheduled publication/);
+  assert.equal(calls.filter((call) => call.method === "PATCH").length, 1);
+  const other = crypto.randomUUID();
+  await db.prepare("INSERT INTO drafts(id,document,updated) VALUES(?,?,?)").bind(other, JSON.stringify(doc), new Date().toISOString()).run();
+  sourceBlob += "Remote edit.";
+  calls = [];
+  assert.equal((await request("/api/drafts/" + other + "/publish", { method: "POST", data: { version: 1 } })).status, 409);
+  assert.equal(calls.filter((call) => call.method === "PATCH").length, 0);
 });
 
 test("logout invalidates the server session", async () => {

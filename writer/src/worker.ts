@@ -426,6 +426,8 @@ async function route(request: Request, env: Env): Promise<Response> {
       const doc = validateDocument(data.document);
       const original = JSON.parse(row.document) as PostDocument;
       if (documentCollection(doc) !== documentCollection(original)) throw new HttpError(400, "초안의 콘텐츠 종류는 변경할 수 없습니다.");
+      if (Number(data.version) !== row.version)
+        throw new HttpError(409, "다른 기기에서 변경했거나 공지 설정이 변경된 글입니다. 내용을 내려받고 초안을 다시 열어 주세요.");
       if (doc.sourcePath !== original.sourcePath || doc.sourceSha !== original.sourceSha)
         throw new HttpError(400, "원본 글 정보는 변경할 수 없습니다.");
       if (original.sourcePath && documentCollection(original) !== "blog" && documentLanguage(doc) !== documentLanguage(original))
@@ -551,11 +553,25 @@ async function publishDraft(env: Env, id: string, version: number, token: string
       (file) => doc.body.includes(`/api/media/${file.id}`) || contentImages(doc.metadata).includes(`/api/media/${file.id}`)
     );
     const result = action === "unpublish" ? await unpublishPost(env, token, doc) : await publishPost(env, token, doc, referenced);
-    const saved = await env.DB.prepare(
-      "UPDATE drafts SET document = ?, updated = ?, version = version + 1, publishing = 0 WHERE id = ? AND version = ? AND publishing = ? RETURNING *"
-    )
-      .bind(JSON.stringify(result.document), new Date().toISOString(), id, version, lease)
-      .first<DraftRow>();
+    const writes = [
+      env.DB.prepare(
+        "UPDATE drafts SET document = ?, updated = ?, version = version + 1, publishing = 0 WHERE id = ? AND version = ? AND publishing = ? RETURNING *"
+      ).bind(JSON.stringify(result.document), new Date().toISOString(), id, version, lease),
+    ];
+    if ("pairedPin" in result && result.pairedPin) {
+      const { path, previousSha, sha, pinned } = result.pairedPin;
+      // Preserve the other editor's body, attachments and private metadata. Scheduled
+      // snapshots are immutable and reconcile pin-only revisions when they run.
+      const patch = pinned ? "json_set(document, '$.metadata.pinned', json('true'))" : "json_remove(document, '$.metadata.pinned')";
+      writes.push(
+        env.DB.prepare(
+          `UPDATE drafts SET document=json_set(${patch}, '$.sourceSha', ?), version=version+1
+         WHERE json_extract(document,'$.sourcePath')=? AND json_extract(document,'$.sourceSha')=?
+         AND deleted_at IS NULL AND publishing<=? AND ${unscheduled}`
+        ).bind(sha, path, previousSha, Date.now())
+      );
+    }
+    const saved = (await env.DB.batch<DraftRow>(writes))[0].results[0];
     if (!saved) throw new HttpError(409, "발행 후 작업본 저장에 실패했습니다. 발행 내역을 확인해 주세요.");
     return { ...result, draft: draft(saved), workflowUrl: `https://github.com/${env.GITHUB_REPOSITORY}/actions?query=workflow%3A%22Deploy+site%22` };
   } catch (error) {

@@ -82,6 +82,7 @@ const body = element<HTMLTextAreaElement>("body");
 const category = element<HTMLSelectElement>("category");
 const tags = element<HTMLInputElement>("tags");
 const pinned = element<HTMLInputElement>("pinned");
+let pinEdited = false;
 const date = element<HTMLInputElement>("date");
 const language = element<HTMLSelectElement>("content-language");
 const translation = element<HTMLInputElement>("translation-key");
@@ -270,10 +271,11 @@ function read(): PostDocument {
     else delete metadata.author;
   }
   if (selectedCollection === "blog") {
-    if (pinned.checked) metadata.pinned = true;
+    // Leave a new translation's inherited choice unset until the author changes it.
+    if (inheritsPin(doc) && !pinEdited) delete metadata.pinned;
+    else if (pinned.checked) metadata.pinned = true;
+    else if (!doc.sourcePath || doc.metadata.draft === true) metadata.pinned = false;
     else delete metadata.pinned;
-  }
-  if (selectedCollection === "blog") {
     // Keep an existing translation pair intact, including legacy filename-based keys.
     if (!doc.sourcePath) delete metadata.slug;
     const key = documentTranslationKey(doc);
@@ -389,9 +391,11 @@ function showDraft(value: Draft) {
   checkingPinFor = null;
   element<HTMLButtonElement>("publish").disabled = locked;
   pinned.disabled = locked;
+  pinEdited = false;
   pinned.checked = doc.metadata.pinned === true;
   tags.value = doc.tags.join(", ");
   slug.value = doc.slug;
+  refreshInheritedPin();
   if (selectedCollection === "blog" && ![...category.options].some((item) => item.value === doc.category))
     category.add(new Option(doc.category, doc.category));
   category.value = doc.category;
@@ -590,8 +594,25 @@ for (const input of [title, author, projectLink, description, body, category, ta
       status("작성 중…");
       return;
     }
+    if (input === slug || input === language) refreshInheritedPin();
     scheduleSave();
   });
+function inheritsPin(doc: PostDocument) {
+  return (!doc.sourcePath || doc.metadata.draft === true) && doc.metadata.pinned === undefined;
+}
+function linkedNotice(doc: PostDocument) {
+  if (!posts || selectedCollection !== "blog") return;
+  try {
+    const key = blogTranslationKey(doc, posts);
+    return posts.find((p) => p.published && p.language !== documentLanguage(doc) && p.translationKey === key);
+  } catch {
+    // Ambiguous legacy addresses are validated by the publication flow.
+    return;
+  }
+}
+function refreshInheritedPin() {
+  if (current && selectedCollection === "blog" && !pinEdited && inheritsPin(current.document)) pinned.checked = linkedNotice(read())?.pinned === true;
+}
 const noticeDialog = element<HTMLDialogElement>("notice-dialog");
 element("notice-info").addEventListener("click", async () => {
   const count = element("notice-count");
@@ -621,6 +642,7 @@ element("notice-info").addEventListener("click", async () => {
 });
 pinned.addEventListener("click", (event) => {
   if (!pinned.checked) {
+    pinEdited = true;
     scheduleSave();
     return;
   }
@@ -639,6 +661,7 @@ pinned.addEventListener("click", (event) => {
         window.alert(PIN_LIMIT_MESSAGE);
         return;
       }
+      pinEdited = true;
       pinned.checked = true;
       scheduleSave();
     } catch (error) {
@@ -657,6 +680,7 @@ body.addEventListener("compositionend", scheduleSave);
 title.addEventListener("blur", () => {
   if (selectedCollection !== "projects" && !current?.document.sourcePath && !slug.value && title.value.trim()) {
     slug.value = slugify(title.value) || `${selectedCollection === "books" ? "book" : "post"}-${current!.id.slice(0, 8)}`;
+    refreshInheritedPin();
     scheduleSave();
   }
 });
@@ -837,7 +861,10 @@ async function refreshLibrary(reloadPosts = false, loadedDrafts?: Awaited<Return
   });
   trashedPaths = new Set(working.value.trashedPaths);
   if (trashed.status === "fulfilled") trashDrafts = trashed.value.drafts;
-  if (repository.status === "fulfilled" && repository.value) posts = repository.value.posts;
+  if (repository.status === "fulfilled" && repository.value) {
+    posts = repository.value.posts;
+    refreshInheritedPin();
+  }
   renderList();
   if (repository.status === "rejected") throw repository.reason;
   if (trashed.status === "rejected") throw trashed.reason;
@@ -1242,6 +1269,9 @@ element("publish").addEventListener("click", () => {
       .filter(Boolean)
       .join(" · "),
   ];
+  const peer = linkedNotice(doc);
+  if (peer && peer.pinned !== pinned.checked)
+    summary.push(`${peer.language === "ko" ? "한국어" : "영어"} 번역본${pinned.checked ? "도 공지로 고정합니다." : "의 공지 고정도 해제합니다."}`);
   element("publish-summary").textContent = summary.join("\n");
   element("publish-url").textContent = doc.slug || selectedCollection === "about" ? new URL(publicPath(doc), "https://yonayonay.github.io").href : "";
   const issues = publicationIssues(doc, posts);

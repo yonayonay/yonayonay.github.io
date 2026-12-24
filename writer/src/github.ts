@@ -10,6 +10,7 @@ import {
   renderPost,
   contentImages,
   documentLanguage,
+  documentContent,
   documentTranslationKey,
   rebaseBookDateBackfill,
   type PostDocument,
@@ -173,6 +174,53 @@ export interface MediaFile {
   size: number;
 }
 
+async function readBlob(token: string, root: string, sha: string) {
+  const blob = await github<{ content: string; size: number }>(token, `${root}/git/blobs/${sha}`);
+  if (blob.size > 600_000) throw new HttpError(413, "이 글은 웹 편집기로 열기에는 너무 큽니다.");
+  return new TextDecoder().decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+}
+
+function withoutPin(doc: PostDocument) {
+  const { pinned, ...metadata } = doc.metadata;
+  return documentContent({ ...doc, metadata });
+}
+
+// A scheduled or restored copy may still point at the revision before a paired pin change.
+// Only carry forward that flag. All other source changes still require manual reconciliation.
+function rebaseNotice(doc: PostDocument, base: PostDocument, latest: PostDocument) {
+  if ((base.metadata.pinned === true) === (latest.metadata.pinned === true) || withoutPin(base) !== withoutPin(latest)) return;
+  const metadata = { ...doc.metadata };
+  if (latest.metadata.pinned === true) metadata.pinned = true;
+  else delete metadata.pinned;
+  return { ...doc, sourceSha: latest.sourceSha, metadata };
+}
+
+// Use the public blob at the exact repository revision, never a translation's working copy.
+async function changeTranslationPin(token: string, root: string, peer: PostDocument, pinned: boolean) {
+  const source = await readBlob(token, root, peer.sourceSha!);
+  const header = source.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (!header) throw new HttpError(422, "번역본의 머리말을 확인해 주세요.");
+  const metadata = parseDocument(header[1], { uniqueKeys: true });
+  // Keep the original Markdown and unrelated front matter byte-for-byte for normal posts.
+  let content: string;
+  const simpleFlag = /^pinned: (?:true|false)\r?\n/m;
+  if (pinned && !metadata.has("pinned")) {
+    content = source.replace(/^---(\r?\n)/, "---$1pinned: true$1");
+  } else if (simpleFlag.test(header[0])) {
+    content = header[0].replace(simpleFlag, (line) => (pinned ? line.replace("false", "true") : "")) + source.slice(header[0].length);
+  } else {
+    if (pinned) metadata.set("pinned", true);
+    else metadata.delete("pinned");
+    const frontmatter = await format(metadata.toString({ lineWidth: 0 }), { parser: "yaml", plugins: [yaml], printWidth: 150, trailingComma: "es5" });
+    content = `---\n${frontmatter.trimEnd()}\n---\n${source.slice(header[0].length)}`;
+  }
+  const updated = parsePost(content, peer.sourcePath!, peer.sourceSha!);
+  if (withoutPin(updated) !== withoutPin(peer) || (updated.metadata.pinned === true) !== pinned)
+    throw new HttpError(409, "번역본의 공지 설정을 안전하게 변경할 수 없습니다. 원본을 확인해 주세요.");
+  const blob = await github<{ sha: string }>(token, `${root}/git/blobs`, { method: "POST", body: JSON.stringify({ content, encoding: "utf-8" }) });
+  return { path: peer.sourcePath!, previousSha: peer.sourceSha!, sha: blob.sha, pinned };
+}
+
 export async function publishPost(env: Env, token: string, doc: PostDocument, media: MediaFile[]) {
   const repo = await repositoryTree(env, token);
   if (documentCollection(doc) === "blog") {
@@ -188,14 +236,11 @@ export async function publishPost(env: Env, token: string, doc: PostDocument, me
   const current = repo.files.find((file) => file.path === sourcePath);
   if (path !== sourcePath && repo.files.some((file) => file.path === path))
     throw new HttpError(409, "선택한 언어에 같은 파일 주소를 사용하는 글이 있습니다.");
-  if (doc.sourcePath && current && current.sha !== doc.sourceSha && documentCollection(doc) === "books") {
-    const load = async (sha: string) => {
-      const blob = await github<{ content: string; size: number }>(token, `${repo.root}/git/blobs/${sha}`);
-      if (blob.size > 600_000) throw new HttpError(413, "이 글은 웹 편집기로 열기에는 너무 큽니다.");
-      return parsePost(new TextDecoder().decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0))), path, sha);
-    };
+  const kind = documentCollection(doc);
+  if (doc.sourcePath && current && current.sha !== doc.sourceSha && (kind === "books" || kind === "blog")) {
+    const load = async (sha: string) => parsePost(await readBlob(token, repo.root, sha), sourcePath, sha);
     const [base, latest] = await Promise.all([load(doc.sourceSha!), load(current.sha)]);
-    doc = rebaseBookDateBackfill(doc, base, latest) ?? doc;
+    doc = (kind === "books" ? rebaseBookDateBackfill(doc, base, latest) : rebaseNotice(doc, base, latest)) ?? doc;
   }
   if (doc.sourcePath ? current?.sha !== doc.sourceSha : current)
     throw new HttpError(409, "같은 주소의 글이 있거나 원본이 변경되었습니다. 새로 불러온 후 발행해 주세요.");
@@ -203,10 +248,22 @@ export async function publishPost(env: Env, token: string, doc: PostDocument, me
     (file) => file.type === "blob" && file.path !== sourcePath && isContentPath(file.path) && pathCollection(file.path) === documentCollection(doc)
   );
   const otherDocuments = await readDocuments(env, token, repo, files);
-  if (documentCollection(doc) === "blog") {
+  let pairedPost: PostDocument | undefined;
+  if (kind === "blog") {
     const posts = otherDocuments.map(publicationInfo);
     const key = blogTranslationKey(doc, posts);
-    if (doc.metadata.pinned === true && noticeLimitReached(posts, key)) throw new HttpError(422, PIN_LIMIT_MESSAGE);
+    const matches = otherDocuments.filter(
+      (other) => other.metadata.draft !== true && documentLanguage(other) !== documentLanguage(doc) && documentTranslationKey(other) === key
+    );
+    if (matches.length > 1) throw new HttpError(409, "연결된 번역본이 여러 개입니다. 번역 연결을 확인해 주세요.");
+    const peer = matches[0];
+    const pin =
+      doc.metadata.pinned === true ||
+      (doc.metadata.pinned === undefined && (!doc.sourcePath || doc.metadata.draft === true) && peer?.metadata.pinned === true);
+    if (peer && (peer.metadata.pinned === true) !== pin) pairedPost = peer;
+    if (pin) doc.metadata.pinned = true;
+    else delete doc.metadata.pinned;
+    if (pin && noticeLimitReached(posts, key)) throw new HttpError(422, PIN_LIMIT_MESSAGE);
     if (!doc.sourcePath) doc = { ...doc, metadata: { ...doc.metadata, translation_key: key } };
   }
   // Languages may share a slug; each language must have only one version of a translation group.
@@ -244,6 +301,8 @@ export async function publishPost(env: Env, token: string, doc: PostDocument, me
       throw new HttpError(422, `이미지 파일을 찾을 수 없습니다: ${image}`);
   }
   const entries: { path: string; mode: "100644"; type: "blob"; sha: string | null }[] = [];
+  const pairedPin = pairedPost ? await changeTranslationPin(token, repo.root, pairedPost, doc.metadata.pinned === true) : undefined;
+  if (pairedPin) entries.push({ path: pairedPin.path, mode: "100644", type: "blob", sha: pairedPin.sha });
   if (path !== sourcePath) entries.push({ path: sourcePath, mode: "100644", type: "blob", sha: null });
   for (const file of media) {
     const bytes = await readMedia(env.DB, file.id);
@@ -277,5 +336,5 @@ export async function publishPost(env: Env, token: string, doc: PostDocument, me
     method: "PATCH",
     body: JSON.stringify({ sha: commit.sha, force: false }),
   });
-  return { commit: commit.sha, path, sourceSha: blob.sha, document: parsePost(content, path, blob.sha) };
+  return { commit: commit.sha, path, sourceSha: blob.sha, pairedPin, document: parsePost(content, path, blob.sha) };
 }

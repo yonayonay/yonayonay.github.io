@@ -104,6 +104,10 @@ Trash requires migration `0002_draft_trash.sql` before deploying the updated Wor
 
 Blog summaries and tags are optional. The post slug doubles as the translation key. When the other language already has a unique post with that slug, the editor can link to its legacy key without rewriting the original.
 
+### Pinned translations
+
+Publishing a change to **공지** updates both published languages with the same translation key in one commit. The pair occupies one of the five slots. New translations inherit the existing notice setting unless you choose otherwise. The editor preserves the other language’s private edits and keeps unpublished translations private. The same rules apply at scheduled publication time.
+
 ### Scheduling blog posts
 
 In **발행하기**, enable **예약 발행**, choose a future time in the displayed device time zone and press **예약하기**. The post date stays separate. The entry remains in its current list with a schedule badge. Use **예약 취소** before editing or changing the time. Once the Worker claims the job, cancellation is unavailable.

@@ -302,6 +302,8 @@ test("notice selection at capacity allows the other language of a pinned legacy 
   await ui.click("new-post");
   ui.edit("content-language", "ko");
   ui.edit("slug", "pin-0");
+  assert.equal(document.getElementById("pinned").checked, true);
+  await ui.click("pinned");
   await ui.click("pinned");
   assert.deepEqual(messages, []);
   assert.equal(document.getElementById("pinned").checked, true);
@@ -327,7 +329,7 @@ test("notice selection alerts at capacity, then saves and clears the flag when a
   assert.equal(ui.drafts.get("draft-1").document.metadata.pinned, true);
   await ui.click("pinned");
   await ui.click("save");
-  assert.equal(ui.drafts.get("draft-1").document.metadata.pinned, undefined);
+  assert.equal(ui.drafts.get("draft-1").document.metadata.pinned, false);
 });
 
 test("late draft-list responses cannot replace another collection's library", async () => {
