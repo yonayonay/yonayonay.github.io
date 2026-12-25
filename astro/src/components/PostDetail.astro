@@ -30,6 +30,8 @@ const { Content, headings } = await render(post);
 const headerImage = getPostImages(post).previewImages[0];
 const articleImageUrl = new URL(headerImage ?? siteConfig.defaultOgImage, siteConfig.siteUrl).href;
 const outline = headings.filter((heading) => heading.depth === 2);
+const showOutline = outline.length > 1;
+const outlineTitle = localeText(locale, "Contents", "목차");
 const tags = normalizeTaxonomy(post.data.tags);
 const categories = getPostCategories(post);
 const categoryPaths = getPostCategoryPaths(post);
@@ -140,8 +142,8 @@ const showComments = hasGiscus && (post.data.giscus_comments ?? true) && !redire
 
   <div class="post-detail-layout">
     <div class="post-main">
-      {outline.length > 1 && (
-        <details class="post-outline">
+      {showOutline && (
+        <details class="post-outline post-outline-mobile">
           <summary>{localeText(locale, `Contents · ${outline.length} sections`, `목차 · ${outline.length}개 항목`)}</summary>
           <ul>
             {outline.map((heading) => (
@@ -205,29 +207,45 @@ const showComments = hasGiscus && (post.data.giscus_comments ?? true) && !redire
       )}
     </div>
 
-    {recommendedPosts.length > 0 && (
-      <aside class="post-related card post-recommendations" aria-labelledby="post-related-heading">
-        <h2 id="post-related-heading">{t(locale, "post_more_to_read")}</h2>
-        <ul class="post-related-list">
-          {recommendedPosts.map((item) => (
-            <li class="post-related-item">
-              <a href={item.href} target={item.external ? "_blank" : undefined} rel={item.external ? "noreferrer" : undefined}>
-                <span class="post-related-copy">
-                  <span class="post-related-title" title={item.title}>
-                    {item.title}
-                  </span>
-                  <span class="post-related-meta">
-                    {formatPostDate(item.date)} · {localeText(locale, `${item.readMinutes} min read`, `${item.readMinutes}분 읽기`)}
-                  </span>
-                </span>
-                {item.gallery[0]?.startsWith("/assets/") && (
-                  <img class="post-related-thumb" src={item.gallery[0]} width="48" height="48" alt="" loading="lazy" />
-                )}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </aside>
+    {(showOutline || recommendedPosts.length > 0) && (
+      <div class="post-related card post-sidebar">
+        {showOutline && (
+          <nav class="post-outline-desktop" aria-label={outlineTitle}>
+            <h2>{outlineTitle}</h2>
+            <ul>
+              {outline.map((heading) => (
+                <li>
+                  <a href={`#${heading.slug}`}>{heading.text}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+        {recommendedPosts.length > 0 && (
+          <aside class="post-recommendations" aria-labelledby="post-related-heading">
+            <h2 id="post-related-heading">{t(locale, "post_more_to_read")}</h2>
+            <ul class="post-related-list">
+              {recommendedPosts.map((item) => (
+                <li class="post-related-item">
+                  <a href={item.href} target={item.external ? "_blank" : undefined} rel={item.external ? "noreferrer" : undefined}>
+                    <span class="post-related-copy">
+                      <span class="post-related-title" title={item.title}>
+                        {item.title}
+                      </span>
+                      <span class="post-related-meta">
+                        {formatPostDate(item.date)} · {localeText(locale, `${item.readMinutes} min read`, `${item.readMinutes}분 읽기`)}
+                      </span>
+                    </span>
+                    {item.gallery[0]?.startsWith("/assets/") && (
+                      <img class="post-related-thumb" src={item.gallery[0]} width="48" height="48" alt="" loading="lazy" />
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
     )}
   </div>
 

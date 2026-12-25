@@ -62,6 +62,50 @@ for (const width of [390, 1280]) {
   }
 }
 
+test("the post outline stays on the right while reading and collapses above the article on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 1470, height: 837 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/ko/blog/2026/2026-half-retrospect/");
+  const desktop = page.getByRole("navigation", { name: "목차" });
+  const mobile = page.locator(".post-outline-mobile");
+  const headings = page.locator(".post-body h2");
+  await expect(mobile).toBeHidden();
+  await expect(desktop.getByRole("link")).toHaveText(await headings.allTextContents());
+  const body = await page.locator(".post-body").boundingBox();
+  expect((await desktop.boundingBox()).x).toBeGreaterThan(body.x + body.width);
+  await desktop.getByRole("link").nth(1).click();
+  await expect(headings.nth(1)).toBeInViewport();
+  await expect(desktop).toBeInViewport({ ratio: 1 });
+  const top = (await desktop.boundingBox()).y;
+  expect(top).toBeGreaterThanOrEqual((await page.locator(".site-header").boundingBox()).height);
+  await page.evaluate(() => window.scrollBy(0, 400));
+  expect((await desktop.boundingBox()).y).toBe(top);
+  await test.info().attach("desktop-outline", { body: await page.screenshot(), contentType: "image/png" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(desktop).toBeHidden();
+  await expect(mobile).toHaveJSProperty("open", false);
+  await mobile.locator("summary").click();
+  await expect(mobile.getByRole("link")).toHaveText(await headings.allTextContents());
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await test.info().attach("mobile-outline", { body: await page.screenshot(), contentType: "image/png" });
+  await mobile.getByRole("link").nth(2).click();
+  await expect(headings.nth(2)).toBeInViewport();
+});
+
+test("a long outline scrolls independently on a short desktop screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto("/blog/2026/python/");
+  const outline = page.getByRole("navigation", { name: "Contents", exact: true });
+  await outline.getByRole("link").last().click();
+  await expect(page.locator(".post-body h2").last()).toBeInViewport();
+  await expect(outline.getByRole("heading")).toBeInViewport({ ratio: 1 });
+  await expect(outline.getByRole("link").last()).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".post-recommendations h2")).toBeInViewport({ ratio: 1 });
+  await test.info().attach("long-outline", { body: await page.screenshot(), contentType: "image/png" });
+});
+
 test("a photo post shows its artwork, footer tags and six related Korean posts", async ({ page, request }) => {
   const index = await (await request.get("/ko/blog/search-index.json")).json();
   const article = index.find((post) => !post.external && !post.hasVideo && post.gallery.length && post.tags.length);

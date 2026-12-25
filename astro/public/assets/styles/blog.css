@@ -561,16 +561,60 @@ main {
   outline-offset: 2px;
 }
 
-.post-recommendations h2 {
+.post-sidebar h2 {
   color: var(--text);
   font-size: 1.05rem;
   line-height: 1.5;
 }
 
+.post-outline-desktop ul,
 .post-recommendations .post-related-list {
   gap: 0;
-  margin-top: 0.6rem;
+  margin: 0.6rem 0 0;
+  list-style: none;
+  padding: 0;
   border-top: 2px solid var(--accent);
+}
+
+.post-outline-desktop a {
+  display: block;
+  padding-block: 0.35rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.post-outline-desktop a:is(:hover, :focus-visible) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (min-width: 841px) {
+  .post-sidebar:has(.post-outline-desktop) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    max-height: calc(100dvh - 6.5rem);
+  }
+
+  .post-outline-desktop,
+  .post-outline-desktop + .post-recommendations {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .post-sidebar ul {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .post-outline-desktop {
+    flex-shrink: 0;
+    max-height: 50dvh;
+  }
 }
 
 .post-recommendations li + li {
@@ -673,6 +717,7 @@ main {
   padding-left: 0.8rem;
 }
 
+.post-outline-mobile,
 .book-outline-mobile {
   display: none;
 }
@@ -1115,10 +1160,12 @@ html.post-share-is-open {
     overflow: visible;
   }
 
+  .post-outline-mobile,
   .book-outline-mobile {
     display: block;
   }
 
+  .post-outline-desktop,
   .book-outline-desktop {
     display: none;
   }
@@ -1129,6 +1176,7 @@ html.post-share-is-open {
     border-top: 0;
   }
 
+  .post-sidebar:not(:has(.post-recommendations)),
   .book-sidebar:not(:has(section)) {
     display: none;
   }
