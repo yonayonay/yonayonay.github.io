@@ -75,6 +75,8 @@ test("the post outline stays on the right while reading and collapses above the 
   expect((await desktop.boundingBox()).x).toBeGreaterThan(body.x + body.width);
   await desktop.getByRole("link").nth(1).click();
   await expect(headings.nth(1)).toBeInViewport();
+  const current = desktop.locator('a[aria-current="location"]');
+  await expect(current).toHaveText(await headings.nth(1).innerText());
   await expect(desktop).toBeInViewport({ ratio: 1 });
   const top = (await desktop.boundingBox()).y;
   expect(top).toBeGreaterThanOrEqual((await page.locator(".site-header").boundingBox()).height);
@@ -85,7 +87,16 @@ test("the post outline stays on the right while reading and collapses above the 
   await page.evaluate(() => window.scrollBy(0, 400));
   expect((await desktop.boundingBox()).y).toBe(top);
   expect((await share.boundingBox()).y).toBe(shareTop);
+  const anchoredUrl = page.url();
+  await page.mouse.move(100, 300);
+  await headings.nth(2).evaluate((heading) => window.scrollBy(0, heading.getBoundingClientRect().top - 100));
+  await expect(current).toHaveText(await headings.nth(2).innerText());
+  await expect(page).toHaveURL(anchoredUrl);
   await test.info().attach("desktop-outline", { body: await page.screenshot(), contentType: "image/png" });
+  await page.evaluate(() => window.scrollBy(0, -300));
+  await expect(current).toHaveText(await headings.nth(1).innerText());
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(current).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -104,12 +115,21 @@ test("a long outline scrolls independently on a short desktop screen", async ({ 
   await page.setViewportSize({ width: 1024, height: 600 });
   await page.goto("/blog/2026/python/");
   const outline = page.getByRole("navigation", { name: "Contents", exact: true });
-  await outline.getByRole("link").last().click();
-  await expect(page.locator(".post-body h2").last()).toBeInViewport();
+  const current = outline.locator('a[aria-current="location"]');
+  const headings = page.locator(".post-body h2");
+  await headings.last().evaluate((heading) => heading.scrollIntoView());
+  await expect(headings.last()).toBeInViewport();
+  await expect(current).toHaveText(await headings.last().innerText());
   await expect(outline.getByRole("heading")).toBeInViewport({ ratio: 1 });
   await expect(outline.getByRole("link").last()).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".post-recommendations h2")).toBeInViewport({ ratio: 1 });
   await test.info().attach("long-outline", { body: await page.screenshot(), contentType: "image/png" });
+  await headings.first().evaluate((heading) => heading.scrollIntoView());
+  await expect(current).toHaveText(await headings.first().innerText());
+  await expect(current).toBeInViewport({ ratio: 1 });
+  await outline.getByRole("link").last().click();
+  await expect(headings.last()).toBeInViewport();
+  await expect(current).toHaveText(await headings.last().innerText());
 });
 
 test("a photo post shows its artwork, footer tags and six related Korean posts", async ({ page, request }) => {
