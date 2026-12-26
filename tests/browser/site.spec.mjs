@@ -95,6 +95,10 @@ test("the post outline stays on the right while reading and collapses above the 
   await test.info().attach("desktop-outline", { body: await page.screenshot(), contentType: "image/png" });
   await page.evaluate(() => window.scrollBy(0, -300));
   await expect(current).toHaveText(await headings.nth(1).innerText());
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(current).toHaveText(await headings.last().innerText());
+  await page.evaluate(() => window.scrollBy(0, -100));
+  await expect(current).toHaveText(await headings.nth(-2).innerText());
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(current).toHaveCount(0);
 

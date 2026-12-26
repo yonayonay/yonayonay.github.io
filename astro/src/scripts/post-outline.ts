@@ -25,7 +25,9 @@ if (list && body) {
 
     // A heading reached via a fragment link sits at its scroll margin below the sticky header.
     const margin = parseFloat(getComputedStyle(sections[0].heading).scrollMarginTop);
-    const readingLine = Math.max(margin + 1, Math.min(innerHeight * 0.2, 160));
+    // Short final sections can reach the end of the page before their heading reaches the reading line.
+    const atBottom = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+    const readingLine = atBottom ? innerHeight : Math.max(margin + 1, Math.min(innerHeight * 0.2, 160));
     let next: HTMLAnchorElement | undefined;
     for (const { heading, link } of sections) {
       if (heading.getBoundingClientRect().top > readingLine) break;
