@@ -6,6 +6,7 @@ const l = (path: string) => localizedPath(path, locale);
 import { getCollection, render, type CollectionEntry } from "astro:content";
 import Layout from "../layouts/Layout.astro";
 import PostShare from "./PostShare.astro";
+import PostShareButton from "./PostShareButton.astro";
 import PostSubscribe from "./PostSubscribe.astro";
 import {
   formatPostDate,
@@ -115,20 +116,18 @@ const showComments = hasGiscus && (post.data.giscus_comments ?? true) && !redire
 >
   {redirectTarget && <meta slot="head" http-equiv="refresh" content={`0; url=${redirectTarget}`} />}
   <script slot="head" type="application/ld+json" set:html={articleJsonLd}></script>
+  <PostShare slot="header-action" title={post.data.title} url={canonicalPostUrl} locale={locale} />
   <article class="post-header">
     {headerImage && <img class="post-header-image" src={headerImage} alt="" decoding="async" />}
-    <div class="post-header-navigation">
-      <nav class="post-breadcrumbs" aria-label="글 카테고리">
-        <a href={l("/blog/")}>{t(locale, "blog_all")}</a>
-        {categoryPaths[0]?.names.map((name, index) => (
-          <>
-            {" / "}
-            <a href={l(`/blog/category/${categoryPaths[0].slugs.slice(0, index + 1).join("/")}/`)}>{name}</a>
-          </>
-        ))}
-      </nav>
-      <PostShare title={post.data.title} url={canonicalPostUrl} locale={locale} />
-    </div>
+    <nav class="post-breadcrumbs" aria-label="글 카테고리">
+      <a href={l("/blog/")}>{t(locale, "blog_all")}</a>
+      {categoryPaths[0]?.names.map((name, index) => (
+        <>
+          {" / "}
+          <a href={l(`/blog/category/${categoryPaths[0].slugs.slice(0, index + 1).join("/")}/`)}>{name}</a>
+        </>
+      ))}
+    </nav>
     <h1>{post.data.title}</h1>
     <p class="post-byline">
       {ownerPost && authorImage && <img class="post-author-avatar" src={authorImage} alt="" width="28" height="28" />}
@@ -207,46 +206,45 @@ const showComments = hasGiscus && (post.data.giscus_comments ?? true) && !redire
       )}
     </div>
 
-    {(showOutline || recommendedPosts.length > 0) && (
-      <div class="post-related card post-sidebar">
-        {showOutline && (
-          <nav class="post-outline-desktop" aria-label={outlineTitle}>
-            <h2>{outlineTitle}</h2>
-            <ul>
-              {outline.map((heading) => (
-                <li>
-                  <a href={`#${heading.slug}`}>{heading.text}</a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-        {recommendedPosts.length > 0 && (
-          <aside class="post-recommendations" aria-labelledby="post-related-heading">
-            <h2 id="post-related-heading">{t(locale, "post_more_to_read")}</h2>
-            <ul class="post-related-list">
-              {recommendedPosts.map((item) => (
-                <li class="post-related-item">
-                  <a href={item.href} target={item.external ? "_blank" : undefined} rel={item.external ? "noreferrer" : undefined}>
-                    <span class="post-related-copy">
-                      <span class="post-related-title" title={item.title}>
-                        {item.title}
-                      </span>
-                      <span class="post-related-meta">
-                        {formatPostDate(item.date)} · {localeText(locale, `${item.readMinutes} min read`, `${item.readMinutes}분 읽기`)}
-                      </span>
+    <div class="post-related card post-sidebar">
+      <PostShareButton locale={locale} />
+      {showOutline && (
+        <nav class="post-outline-desktop" aria-label={outlineTitle}>
+          <h2>{outlineTitle}</h2>
+          <ul>
+            {outline.map((heading) => (
+              <li>
+                <a href={`#${heading.slug}`}>{heading.text}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      {recommendedPosts.length > 0 && (
+        <aside class="post-recommendations" aria-labelledby="post-related-heading">
+          <h2 id="post-related-heading">{t(locale, "post_more_to_read")}</h2>
+          <ul class="post-related-list">
+            {recommendedPosts.map((item) => (
+              <li class="post-related-item">
+                <a href={item.href} target={item.external ? "_blank" : undefined} rel={item.external ? "noreferrer" : undefined}>
+                  <span class="post-related-copy">
+                    <span class="post-related-title" title={item.title}>
+                      {item.title}
                     </span>
-                    {item.gallery[0]?.startsWith("/assets/") && (
-                      <img class="post-related-thumb" src={item.gallery[0]} width="48" height="48" alt="" loading="lazy" />
-                    )}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        )}
-      </div>
-    )}
+                    <span class="post-related-meta">
+                      {formatPostDate(item.date)} · {localeText(locale, `${item.readMinutes} min read`, `${item.readMinutes}분 읽기`)}
+                    </span>
+                  </span>
+                  {item.gallery[0]?.startsWith("/assets/") && (
+                    <img class="post-related-thumb" src={item.gallery[0]} width="48" height="48" alt="" loading="lazy" />
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
+    </div>
   </div>
 
   {showComments && (

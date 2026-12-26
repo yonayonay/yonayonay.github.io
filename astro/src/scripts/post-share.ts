@@ -1,20 +1,25 @@
 export function initPostShare(root: HTMLElement): void {
   const dialog = root.querySelector<HTMLDialogElement>("dialog");
-  const open = root.querySelector<HTMLButtonElement>("[data-share-open]");
   const input = root.querySelector<HTMLInputElement>(".post-share-url");
   const url = root.dataset.shareUrl;
-  if (!dialog || !open || !input || !url || root.dataset.shareReady) return;
+  if (!dialog || !input || !url || root.dataset.shareReady) return;
+  const triggers = [...document.querySelectorAll<HTMLButtonElement>("[data-share-open]")].filter(
+    (button) => root.contains(button) || button.getAttribute("aria-controls") === dialog.id
+  );
+  if (!triggers.length) return;
   root.dataset.shareReady = "true";
   const korean = document.documentElement.lang === "ko";
-  let returnFocus: HTMLElement = open;
+  let returnFocus: HTMLElement = triggers[0];
   function message(text: string) {
     root.querySelectorAll<HTMLElement>("[data-share-status]").forEach((node) => (node.textContent = text));
   }
-  open.addEventListener("click", () => {
-    message("");
-    returnFocus = open;
-    dialog.showModal();
-    document.documentElement.classList.add("post-share-is-open");
+  triggers.forEach((trigger) => {
+    trigger.addEventListener("click", () => {
+      message("");
+      returnFocus = trigger;
+      dialog.showModal();
+      document.documentElement.classList.add("post-share-is-open");
+    });
   });
   root.querySelector("[data-share-close]")?.addEventListener("click", () => dialog.close());
   dialog.addEventListener("keydown", (event) => {
@@ -48,8 +53,10 @@ export function initPostShare(root: HTMLElement): void {
         await navigator.clipboard.writeText(url);
         message(korean ? "링크를 복사했습니다." : "Link copied.");
       } catch {
-        returnFocus = dialog.open ? open : button;
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) {
+          returnFocus = button;
+          dialog.showModal();
+        }
         document.documentElement.classList.add("post-share-is-open");
         input.focus();
         input.select();

@@ -1,5 +1,6 @@
 ---
 import { localeText, type Locale } from "../lib/locale";
+import PostShareButton from "./PostShareButton.astro";
 import { postShareLinks } from "../lib/postShare";
 interface Props {
   title: string;
@@ -8,26 +9,11 @@ interface Props {
 }
 const { title, url, locale } = Astro.props;
 const links = postShareLinks(title, url);
-const shareLabel = localeText(locale, "Share", "공유하기");
 const copyLabel = localeText(locale, "Copy link", "링크 복사");
 ---
 
 <div class="post-share" data-post-share data-share-url={links.url}>
-  <button type="button" data-share-open aria-label={shareLabel} title={shareLabel} aria-haspopup="dialog" aria-controls="post-share-dialog">
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.7"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 14V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2" />
-    </svg>
-  </button>
+  <PostShareButton locale={locale} />
   <dialog class="post-share-dialog" id="post-share-dialog" aria-labelledby="post-share-title">
     <div class="post-share-header">
       <h2 id="post-share-title">{localeText(locale, "Share this post", "이 글 공유하기")}</h2>

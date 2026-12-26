@@ -78,8 +78,13 @@ test("the post outline stays on the right while reading and collapses above the 
   await expect(desktop).toBeInViewport({ ratio: 1 });
   const top = (await desktop.boundingBox()).y;
   expect(top).toBeGreaterThanOrEqual((await page.locator(".site-header").boundingBox()).height);
+  const share = page.locator(".post-sidebar [data-share-open]");
+  await expect(share).toBeInViewport({ ratio: 1 });
+  const shareTop = (await share.boundingBox()).y;
+  expect(shareTop).toBeLessThan(top);
   await page.evaluate(() => window.scrollBy(0, 400));
   expect((await desktop.boundingBox()).y).toBe(top);
+  expect((await share.boundingBox()).y).toBe(shareTop);
   await test.info().attach("desktop-outline", { body: await page.screenshot(), contentType: "image/png" });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -92,6 +97,7 @@ test("the post outline stays on the right while reading and collapses above the 
   await test.info().attach("mobile-outline", { body: await page.screenshot(), contentType: "image/png" });
   await mobile.getByRole("link").nth(2).click();
   await expect(headings.nth(2)).toBeInViewport();
+  await expect(page.locator(".site-header [data-share-open]")).toBeInViewport({ ratio: 1 });
 });
 
 test("a long outline scrolls independently on a short desktop screen", async ({ page }) => {
@@ -300,20 +306,25 @@ test("post breadcrumbs navigate independently to all posts, the parent group and
   expect(await listedPosts()).toEqual(index.map((post) => post.href).sort());
 });
 
-for (const width of [390, 1280]) {
-  test(`sharing beside post breadcrumbs opens, copies and restores focus at ${width}px`, async ({ page }) => {
+for (const width of [320, 390, 1280]) {
+  test(`sticky sharing opens, copies and restores focus without an outline at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", { value: { writeText: async (value) => (window.copiedPostUrl = value) } });
     });
     await page.goto("/ko/blog/2026/python-duck-typing/");
-    const share = page.locator(".post-header-navigation [data-share-open]");
-    await expect(share).toBeVisible();
+    const share = page.getByRole("button", { name: "공유하기", exact: true });
+    await expect(share).toHaveCount(1);
+    await expect(share).toHaveText("공유하기");
+    await expect(page.locator(".post-outline-desktop")).toHaveCount(0);
+    await expect(page.locator(width > 840 ? ".post-sidebar [data-share-open]" : ".site-header [data-share-open]")).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 750));
+    await expect(share).toBeInViewport({ ratio: 1 });
     await expect(page.locator(".post-reader-actions")).toHaveCount(0);
     await expect(page.locator("[data-post-share] > [data-share-copy]")).toHaveCount(0);
     await expect(page.locator(".post-breadcrumbs a")).toHaveCount(3);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await test.info().attach(`post-sharing-header-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    await test.info().attach(`post-sharing-${width}`, { body: await page.screenshot(), contentType: "image/png" });
 
     await share.click();
     const dialog = page.getByRole("dialog", { name: "이 글 공유하기" });

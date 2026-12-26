@@ -155,7 +155,7 @@ function isActive(href: string, path: string): boolean {
       })();
     </script>
     <link rel="stylesheet" href="/assets/styles/global.css?v=20261219-1" />
-    <link rel="stylesheet" href="/assets/styles/blog.css?v=20261225-1" />
+    <link rel="stylesheet" href="/assets/styles/blog.css?v=20261225-2" />
   </head>
   <body class="site-layout">
     <header class="site-header">
@@ -163,6 +163,7 @@ function isActive(href: string, path: string): boolean {
         <a class="site-title" href={l("/")}>
           {siteConfig.title}
         </a>
+        <slot name="header-action" />
         <button
           type="button"
           class="menu-toggle"
@@ -376,7 +377,7 @@ function isActive(href: string, path: string): boolean {
             return;
           }
 
-          if (header.contains(target)) {
+          if (header.contains(target) && !(target instanceof Element && target.closest("[data-share-open]"))) {
             return;
           }
 
