@@ -572,13 +572,25 @@ main {
   border-top: 2px solid var(--accent);
 }
 
+.post-outline-desktop ul {
+  position: relative;
+  padding-block: 0.25rem;
+}
+
 .post-outline-desktop a {
   display: block;
-  padding-block: 0.35rem;
+  padding: 0.35rem 0.6rem;
   color: var(--text-muted);
   font-size: 0.9rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.post-outline-desktop a[aria-current="location"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 600;
 }
 
 .post-outline-desktop a:is(:hover, :focus-visible) {
