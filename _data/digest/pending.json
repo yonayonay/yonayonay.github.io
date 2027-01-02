@@ -88,7 +88,7 @@
     "url": "https://huggingface.co/blog/agentic-resource-discovery",
     "source": "Hugging Face",
     "category": "AI",
-    "published": "2026-12-30T00:00:00Z"
+    "published": "2026-12-31T00:00:00Z"
   },
   {
     "title": "B.C.’s most popular baby names revealed for 2026",
@@ -777,6 +777,146 @@
     "published": "2027-01-01T15:50:10Z"
   },
   {
+    "title": "Dory 2.0 4B - 질문의 난이도에 따라 생각하는 깊이를 조절할 수 있는 NVIDIA의 경량 언어 모델",
+    "url": "https://news.hada.io/topic?id=40167",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T00:20:02Z"
+  },
+  {
+    "title": "Lynxtron - Electron의 API와 Lynx를 결합한 데스크톱 앱 프레임워크",
+    "url": "https://news.hada.io/topic?id=40168",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T00:30:02Z"
+  },
+  {
+    "title": "사이버펑크 35mm 필름으로 찍은 충칭",
+    "url": "https://news.hada.io/topic?id=40169",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T00:31:20Z"
+  },
+  {
+    "title": "Ask HN: 특정 AI 업체에 종속되지 않기 위해 어떤 도구를 쓰시나요?",
+    "url": "https://news.hada.io/topic?id=40171",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T01:31:59Z"
+  },
+  {
+    "title": "통제 불능인 건 AI가 아니라 AI 기업의 CEO들이다",
+    "url": "https://news.hada.io/topic?id=40173",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T02:33:18Z"
+  },
+  {
+    "title": "Show HN: OoOpsie - CPU의 비순차 실행을 시각화하는 시뮬레이터",
+    "url": "https://news.hada.io/topic?id=40175",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T04:32:34Z"
+  },
+  {
+    "title": "『Whole Earth Catalog』를 만든 스튜어트 브랜드가 세상을 떠남",
+    "url": "https://news.hada.io/topic?id=40176",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T05:34:33Z"
+  },
+  {
+    "title": "1931년판 『The Joy of Cooking』을 EPUB으로 읽는다",
+    "url": "https://news.hada.io/topic?id=40177",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T05:37:33Z"
+  },
+  {
+    "title": "Show GN: GenRank.com API 1,320개 브랜드로 만든 삼지선다 끝말잇기 + 그래프 분석",
+    "url": "https://news.hada.io/topic?id=40178",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T06:24:02Z"
+  },
+  {
+    "title": "이란 공습 전 Polymarket 신규 계정 174개가 건 돈은 전날의 18.6배",
+    "url": "https://news.hada.io/topic?id=40180",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T06:33:19Z"
+  },
+  {
+    "title": "code-vad - 신경망 없이 발화를 감지하는 18 KiB C 라이브러리",
+    "url": "https://news.hada.io/topic?id=40181",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T07:32:35Z"
+  },
+  {
+    "title": "사이먼 윌리슨의 2026년 LLM 결산 - 에이전트의 해",
+    "url": "https://news.hada.io/topic?id=40183",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T08:35:15Z"
+  },
+  {
+    "title": "AI로 만든 프로그래밍 언어 Blood, 정말 그렇게 빠를까?",
+    "url": "https://news.hada.io/topic?id=40184",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T10:34:15Z"
+  },
+  {
+    "title": "GitHub이 내부 DNS를 더 단순하고 견고하게 다시 설계한 방법",
+    "url": "https://news.hada.io/topic?id=40186",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T10:41:55Z"
+  },
+  {
+    "title": "개발이 취소된 스타크래프트: 고스트를 엔딩까지 플레이할 수 있게 복원",
+    "url": "https://news.hada.io/topic?id=40187",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T11:34:33Z"
+  },
+  {
+    "title": "Ask HN: 2026년에 출시한 숨은 보석 같은 프로젝트는 무엇인가요?",
+    "url": "https://news.hada.io/topic?id=40188",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T11:37:32Z"
+  },
+  {
+    "title": "Grok 개인용 약관상 콘텐츠 복제와 재배포 허락은 철회할 수 없음",
+    "url": "https://news.hada.io/topic?id=40189",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T12:32:27Z"
+  },
+  {
+    "title": "소프트웨어 개발이 길을 잃은 이유와 오래 믿고 쓸 소프트웨어를 만드는 법",
+    "url": "https://news.hada.io/topic?id=40190",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T14:02:46Z"
+  },
+  {
+    "title": "2027년 미국에서 저작권이 만료된 소설 17편",
+    "url": "https://news.hada.io/topic?id=40191",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T14:32:34Z"
+  },
+  {
+    "title": "42 Decks - 팬이 만든 엔터프라이즈-D의 3D 단면도",
+    "url": "https://news.hada.io/topic?id=40192",
+    "source": "GeekNews",
+    "category": "Reading",
+    "published": "2027-01-02T15:31:12Z"
+  },
+  {
     "title": "2027, PREVIEWED",
     "url": "https://news.polymarket.com/p/2027-previewed",
     "source": "Polymarket",
@@ -859,6 +999,13 @@
     "source": "CoinDesk",
     "category": "Blockchain",
     "published": "2026-12-30T10:15:47Z"
+  },
+  {
+    "title": "Iran’s largest crypto exchange paused withdrawals as U.S. and Israel launched airstrikes",
+    "url": "https://www.coindesk.com/business/2027/01/02/iran-s-largest-crypto-exchange-freezes-withdrawals-just-as-users-may-need-them-most",
+    "source": "CoinDesk",
+    "category": "Blockchain",
+    "published": "2027-01-02T16:04:43Z"
   },
   {
     "title": "Crypto Long & Short: 10 crypto predictions for 2027 and a report card for 2026",
@@ -999,6 +1146,20 @@
     "source": "CoinDesk",
     "category": "Blockchain",
     "published": "2026-12-31T07:29:15Z"
+  },
+  {
+    "title": "Bitcoin sinks to $47,000 as U.S. unleashes fresh attacks on Iran",
+    "url": "https://www.coindesk.com/markets/2027/01/01/bitcoin-sinks-to-usd47-000-as-u-s-unleashes-fresh-attacks-on-iran",
+    "source": "CoinDesk",
+    "category": "Blockchain",
+    "published": "2027-01-02T02:25:08Z"
+  },
+  {
+    "title": "Oil surges 10% in weekend trading as U.S., Israel attack Iran",
+    "url": "https://www.coindesk.com/markets/2027/01/02/oil-surges-10-in-weekend-trading-on-hyperliquid-as-u-s-israel-attack-iran",
+    "source": "CoinDesk",
+    "category": "Blockchain",
+    "published": "2027-01-02T13:47:43Z"
   },
   {
     "title": "10 outrageous forecasts for 2027",
